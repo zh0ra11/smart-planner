@@ -345,7 +345,7 @@ class NotificationManager(QObject):
             return
         now = datetime.now()
         for ev in self.storage.due_for_notification():
-            if ev.is_done:
+            if ev.done_on(date.today().isoformat()):
                 continue
             if ev.id in self._snoozed:
                 if now < self._snoozed[ev.id]:

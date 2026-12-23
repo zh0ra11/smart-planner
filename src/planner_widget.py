@@ -521,9 +521,21 @@ class PlannerWidget(QWidget):
 
     # ─── Содержимое ─────────────────────────────────────────────────────────
 
+    def _event_date(self, event) -> Optional[str]:
+        """Дата показываемого вхождения: для повторов — ближайшая должная."""
+        if self.storage.is_time_recurrence(event.recurrence):
+            return event.date
+        return self.storage.effective_date(event) or event.date
+
+    def _is_done(self, event) -> bool:
+        day = self._event_date(event)
+        if day:
+            return event.done_on(day)
+        return event.is_done
+
     def _filter_done(self, events) -> list:
         return list(events) if self._show_done else [
-            event for event in events if not event.is_done
+            event for event in events if not self._is_done(event)
         ]
 
     def refresh(self) -> None:
@@ -561,7 +573,9 @@ class PlannerWidget(QWidget):
         shown_upcoming = upcoming[:self._visible_limit]
 
         if not upcoming:
-            if not self._show_done and any(ev.is_done for ev in upcoming_all):
+            if not self._show_done and any(
+                self._is_done(ev) for ev in upcoming_all
+            ):
                 self._add_empty(
                     "check", tr("Всё выполнено"),
                     tr("Завершённые события скрыты. Включите «Завершённые», чтобы увидеть их."),
@@ -574,10 +588,7 @@ class PlannerWidget(QWidget):
         else:
             last_group: Optional[str] = None
             for ev in shown_upcoming:
-                if self.storage.is_time_recurrence(ev.recurrence):
-                    group = ev.date
-                else:
-                    group = self.storage.effective_date(ev) or ev.date
+                group = self._event_date(ev)
                 if group != last_group:
                     last_group = group
                     self._add_date_header(group)
@@ -603,7 +614,9 @@ class PlannerWidget(QWidget):
         self._set_section_count(len(today))
         self._add_section(tr("Сегодня"), len(today), habits=True)
         if not today:
-            if not self._show_done and any(ev.is_done for ev in today_all):
+            if not self._show_done and any(
+                self._is_done(ev) for ev in today_all
+            ):
                 self._add_empty(
                     "check", tr("На сегодня всё выполнено"),
                     tr("Завершённые события скрыты."),
@@ -615,10 +628,7 @@ class PlannerWidget(QWidget):
                 )
             return
         for event in today:
-            if self.storage.is_time_recurrence(event.recurrence):
-                display = event.date
-            else:
-                display = self.storage.effective_date(event) or event.date
+            display = self._event_date(event)
             card = EventCard(
                 event, self.theme,
                 show_date=False,
@@ -632,7 +642,9 @@ class PlannerWidget(QWidget):
         undated = self._filter_done(undated_all)
         self._add_section(tr("Планы без даты"), len(undated))
         if not undated:
-            if not self._show_done and any(ev.is_done for ev in undated_all):
+            if not self._show_done and any(
+                self._is_done(ev) for ev in undated_all
+            ):
                 self._add_empty(
                     "check", tr("Все планы выполнены"),
                     tr("Завершённые планы скрыты."),
@@ -826,7 +838,7 @@ class PlannerWidget(QWidget):
     ) -> None:
         ev = self.storage.get(event_id)
         if ev:
-            target = day or self.storage.effective_date(ev) or ev.date
+            target = day or self._event_date(ev)
             if not target:
                 target = date.today().isoformat()
             self.storage.set_done_on(ev, target, not ev.done_on(target))

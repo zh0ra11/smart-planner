@@ -53,7 +53,9 @@ build it yourself, or change anything you need.
 - **Planner** — pinned two-row section bar: Upcoming / Past / Search and
   Important / Payments / Delivery / Habits. Smart input understands phrases
   like `meeting tomorrow at 14:00 for an hour #work @office` (Russian phrases
-  work too). Double-click a card to preview the full event.
+  work too). Double-click a card to preview the full event. For recurring
+  events, “Done” applies to a single occurrence; a missed due date stays in
+  Upcoming for up to 30 days.
 - **Payments and archive** — an event can be a payment with amount and
   currency (USD, EUR, BYN, RUB). Mark it paid for today; one-time payments
   move to the archive when History is enabled, recurring payments stay on

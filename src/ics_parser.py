@@ -30,6 +30,11 @@ except ImportError:  # pragma: no cover — Python < 3.9
 from .models import Event
 
 from .i18n import tr
+from .description_clean import (
+    clean_ics_description,
+    first_sentence,
+    truncate_description,
+)
 
 
 
@@ -192,7 +197,7 @@ class ICSEvent:
     """Промежуточное представление VEVENT из .ics файла."""
 
     __slots__ = (
-        "uid", "summary", "description", "location",
+        "uid", "summary", "description", "location", "url",
         "date_str", "time_str", "recurrence", "raw_uid",
     )
 
@@ -201,6 +206,7 @@ class ICSEvent:
         self.summary: str = ""
         self.description: str = ""
         self.location: str = ""
+        self.url: str = ""
         self.date_str: Optional[str] = None
         self.time_str: Optional[str] = None
         self.recurrence: Optional[str] = None
@@ -284,6 +290,9 @@ class ICSParser:
             elif prop_name == "LOCATION":
                 current.location = _unescape(value)
 
+            elif prop_name == "URL":
+                current.url = value
+
             elif prop_name == "DTSTART":
                 d, t = _parse_dtstart(value, params)
                 current.date_str = d
@@ -301,18 +310,26 @@ class ICSParser:
 
 def _ics_event_to_app_event(ics_ev) -> Event:
     """Собирает Event приложения из одного ICSEvent."""
+    raw_description = ics_ev.description or ""
+    if "calend.ru" in f"{ics_ev.raw_uid} {getattr(ics_ev, 'url', '')}".lower():
+        # Календарь праздников calend.ru отдаёт DESCRIPTION уже обрезанным
+        # посередине фразы; оставляем только первое предложение.
+        description_text = first_sentence(raw_description)
+    else:
+        description_text = clean_ics_description(raw_description)
+
     desc_parts = []
-    if ics_ev.description:
-        desc_parts.append(ics_ev.description)
+    if description_text:
+        desc_parts.append(description_text)
     if ics_ev.location:
         desc_parts.append(tr("Место: {location}").format(location=ics_ev.location))
-    description = "\n".join(desc_parts)
+    description = truncate_description("\n".join(desc_parts), 500)
 
     return Event(
         title=ics_ev.summary or tr("(без названия)"),
         date=ics_ev.date_str,
         time=ics_ev.time_str,
-        description=description[:500],  # ограничение длины
+        description=description,
         recurrence=ics_ev.recurrence,
         notify=True,
         notify_before_minutes=10,

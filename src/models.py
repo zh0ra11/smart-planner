@@ -153,18 +153,19 @@ class Event:
     def is_done(self) -> bool:
         """Выполнено ли событие на сегодня.
 
-        Для привычки и оплаты состоянием служит отметка в ``habit_log`` за
-        сегодня, поэтому отметка «готово» в «Планах», «Привычках» и
-        «Оплатах» — одна и та же.
+        Для привычки, оплаты и повторяющегося события состоянием служит
+        отметка в ``habit_log`` за сегодня, поэтому отметка «готово» в
+        «Планах», «Привычках» и «Оплатах» — одна и та же. Для разового
+        события — общий статус.
         """
-        if self.habit or self.payment:
+        if self.habit or self.payment or self.recurrence:
             return date.today().isoformat() in self.habit_log
         from .config import STATUS_DONE
         return self.status == STATUS_DONE
 
     def done_on(self, day) -> bool:
         """Выполнено ли событие на конкретную дату (``date`` или ISO-строка)."""
-        if self.habit or self.payment:
+        if self.habit or self.payment or self.recurrence:
             target = day if isinstance(day, str) else day.isoformat()
             return target in self.habit_log
         return self.is_done
@@ -266,7 +267,7 @@ class Event:
 
     def mark_done(self) -> None:
         from .config import STATUS_DONE
-        if self.habit or self.payment:
+        if self.habit or self.payment or self.recurrence:
             today = date.today().isoformat()
             if today not in self.habit_log:
                 self.habit_log.append(today)
@@ -276,7 +277,7 @@ class Event:
 
     def mark_todo(self) -> None:
         from .config import STATUS_TODO
-        if self.habit or self.payment:
+        if self.habit or self.payment or self.recurrence:
             today = date.today().isoformat()
             if today in self.habit_log:
                 self.habit_log.remove(today)

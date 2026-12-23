@@ -19,6 +19,7 @@ from .config import CONFLICT_DEFAULT_MINUTES, get_data_file, get_settings_file
 from .i18n import tr
 from .json_io import backup_corrupt_file, backup_file, save_json_atomic
 from .models import Event, normalize_cost
+from .description_clean import first_sentence
 from .delivery import DeliveryStore
 from .payment_archive import PaymentArchive, PaymentRecord
 from .recurrence import (
@@ -120,6 +121,10 @@ _SOLAR_TITLE_RE = re.compile(
     r"^\s*(?:Sunrise|Sunset|Восход|Закат)\s*:", re.IGNORECASE
 )
 
+# Пропущенное вхождение повторяющейся задачи держим в «Предстоящих», пока
+# оно не старше этого срока; более давнее пропускаем к следующему будущему.
+RECURRING_OVERDUE_DAYS = 30
+
 
 class EventStorage:
     """Загружает, сохраняет и управляет коллекцией Event-объектов.
@@ -199,6 +204,8 @@ class EventStorage:
             self._migrations = set()
         self._rebuild_index()
         self._migrate_payments()
+        self._migrate_recurring_done()
+        self._clean_holiday_descriptions()
 
     @_locked
     def _migrate_payments(self) -> int:
@@ -243,6 +250,82 @@ class EventStorage:
             event.currency = currency
             event.touch()
         self._migrations.add("payments-1")
+        self.save()
+        return len(pending)
+
+    @_locked
+    def _migrate_recurring_done(self) -> int:
+        """Переносит старую общую отметку «Готово» повторов в журнал дат.
+
+        Раньше статус «Готово» у повторяющегося события скрывал все его
+        вхождения навсегда. Теперь выполнение хранится по датам в
+        ``habit_log``; старой отметке соответствует дата самого события
+        (первое вхождение). Маркер ``recurring-done-1`` делает миграцию
+        одноразовой, перед записью создаётся резервная копия.
+        """
+        from .config import STATUS_DONE, STATUS_TODO
+
+        if "recurring-done-1" in self._migrations:
+            return 0
+        pending = []
+        for event in self._events.values():
+            if (
+                event.recurrence
+                and not event.habit
+                and not event.payment
+                and event.status == STATUS_DONE
+                and not event.habit_log
+                and event.date
+            ):
+                try:
+                    date.fromisoformat(event.date)
+                except (ValueError, TypeError):
+                    continue
+                pending.append(event)
+        if not pending:
+            return 0
+        if os.path.exists(self._file):
+            if backup_file(self._file, "bak") is None:
+                return 0
+        for event in pending:
+            event.habit_log = [event.date]
+            event.status = STATUS_TODO
+            event.touch()
+        self._migrations.add("recurring-done-1")
+        self.save()
+        return len(pending)
+
+    @_locked
+    def _clean_holiday_descriptions(self) -> int:
+        """Чистит обрезанные описания праздников, импортированных из .ics.
+
+        calend.ru отдаёт DESCRIPTION длиной ~240–250 символов, обрезанным
+        на полуслове. Оставляем первое законченное предложение, а если его
+        нет — очищаем описание. Маркер ``holiday-descriptions-1`` делает
+        миграцию одноразовой; перед записью — резервная копия.
+        """
+        if "holiday-descriptions-1" in self._migrations:
+            return 0
+        pending = []
+        for event in self._events.values():
+            description = event.description or ""
+            if event.recurrence != "yearly" or len(description) < 150:
+                continue
+            # Оставляем только первое законченное предложение, даже если
+            # источник оборвался на границе предложения и успел добавить
+            # ещё пару.
+            cleaned = first_sentence(description)
+            if cleaned != description:
+                pending.append((event, cleaned))
+        if not pending:
+            return 0
+        if os.path.exists(self._file):
+            if backup_file(self._file, "bak") is None:
+                return 0
+        for event, cleaned in pending:
+            event.description = cleaned
+            event.touch()
+        self._migrations.add("holiday-descriptions-1")
         self.save()
         return len(pending)
 
@@ -373,8 +456,11 @@ class EventStorage:
                             (next_dt.date(), self._occurrence_copy(ev, next_dt))
                         )
                     continue
-                next_occ = self.next_occurrence(ev, today)
-                if next_occ and today <= next_occ <= cutoff:
+                if ev.habit or ev.payment:
+                    next_occ = self.next_occurrence(ev, today)
+                else:
+                    next_occ = self.recurring_due_date(ev, today)
+                if next_occ and (next_occ < today or next_occ <= cutoff):
                     result.append((next_occ, ev))
             elif ev.date_obj:
                 if today <= ev.date_obj <= cutoff:
@@ -410,6 +496,40 @@ class EventStorage:
             event.title.casefold(),
         ))
         return result
+
+    @staticmethod
+    def recurring_due_date(
+        event: "Event", today: Optional[date] = None
+    ) -> "Optional[date]":
+        """Ближайшее невыполненное вхождение повторяющейся задачи.
+
+        Если у события уже есть отметки в ``habit_log``, следующее должное
+        вхождение считается после последней отметки — поэтому пропущенный
+        вчера срок остаётся видимым (не старше ``RECURRING_OVERDUE_DAYS``),
+        а не перескакивает через него к следующему будущему. Без отметок
+        поведение прежнее: ближайшее вхождение от сегодняшнего дня.
+        """
+        if not event.date or not event.recurrence:
+            return None
+        start = today or date.today()
+        done_days = []
+        for raw_day in event.habit_log:
+            try:
+                parsed = date.fromisoformat(str(raw_day))
+            except (ValueError, TypeError):
+                continue
+            done_days.append(parsed)
+        if done_days:
+            last_done = max(done_days)
+            candidate = EventStorage.next_occurrence(
+                event, last_done + timedelta(days=1)
+            )
+            if candidate is not None:
+                if candidate >= start:
+                    return candidate
+                if (start - candidate).days <= RECURRING_OVERDUE_DAYS:
+                    return candidate
+        return EventStorage.next_occurrence(event, start)
 
     @staticmethod
     def next_occurrence(event: "Event", from_date=None) -> "Optional[date]":
@@ -724,11 +844,21 @@ class EventStorage:
         """Дата ближайшего вхождения события в формате YYYY-MM-DD.
 
         Для повторяющихся оплат учитывает закрытые ранними отметками сроки
-        (см. ``payment_due_date``).
+        (см. ``payment_due_date``). Для обычных повторяющихся задач без
+        явной ``from_date`` учитывает отметки выполнения по датам и
+        пропущенный свежий срок (см. ``recurring_due_date``).
         """
         if event.payment and event.recurrence:
             return self.payment_due_date(event, from_date)
-        occ = self.next_occurrence(event, from_date)
+        if (
+            event.recurrence
+            and not event.habit
+            and not event.payment
+            and from_date is None
+        ):
+            occ = self.recurring_due_date(event)
+        else:
+            occ = self.next_occurrence(event, from_date)
         return occ.isoformat() if occ else event.date
 
     @_locked
@@ -865,10 +995,12 @@ class EventStorage:
         now = datetime.now()
         result = []
         for ev in self._events.values():
-            if ev.is_done or not ev.notify or not ev.time:
+            if not ev.notify or not ev.time:
                 continue
             dt = self.notification_occurrence(ev, now)
             if dt is None:
+                continue
+            if ev.done_on(dt.date()):
                 continue
             # Уже отложено?
             if ev.snoozed_until_dt and now < ev.snoozed_until_dt:
@@ -1036,7 +1168,7 @@ class EventStorage:
         found = []
         for event in self._events.values():
             if needle in event.search_blob:
-                display = self.effective_date(event, today) or event.date or ""
+                display = self.effective_date(event) or event.date or ""
                 found.append((display, event))
 
         def sort_key(pair):
@@ -1082,7 +1214,11 @@ class EventStorage:
 
         conflicts = []
         for other in self.for_date(day_obj.isoformat()):
-            if other.id == event.id or other.is_done or not other.time:
+            if (
+                other.id == event.id
+                or not other.time
+                or other.done_on(day_obj.isoformat())
+            ):
                 continue
             other_start = _time_to_minutes(other.time)
             if other_start is None:
@@ -1141,8 +1277,9 @@ class EventStorage:
     def set_done_on(self, event: Event, day: str, done: bool) -> bool:
         """Ставит/снимает выполнение на конкретную дату.
 
-        Для привычки это отметка в ``habit_log``; для обычного события —
-        общий статус. Возвращает новое состояние.
+        Для привычки, оплаты и повторяющегося события это отметка в
+        ``habit_log`` (выполнение отдельного вхождения); для разового
+        события — общий статус. Возвращает новое состояние.
         """
         from .config import STATUS_DONE, STATUS_TODO
 
@@ -1155,7 +1292,7 @@ class EventStorage:
             if done == (target in event.habit_log):
                 return bool(done)
             return self.toggle_payment(event.id, target)
-        if event.habit or event.payment:
+        if event.habit or event.recurrence:
             if done:
                 if target not in event.habit_log:
                     event.habit_log.append(target)

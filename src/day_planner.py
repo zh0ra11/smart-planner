@@ -79,7 +79,7 @@ def plan_day(
     for event in storage.for_date(target_date):
         if (
             event.id not in seen
-            and not event.is_done
+            and not event.done_on(target_date)
             and not event.time
             and not event.recurrence
             and not event.delivery_plan_id
@@ -90,7 +90,7 @@ def plan_day(
     # Занятое время: встречи с временем (включая повторения на этот день).
     busy: List[Tuple[int, int]] = []
     for event in storage.for_date(target_date):
-        if event.is_done or not event.time:
+        if event.done_on(target_date) or not event.time:
             continue
         start = _minutes(event.time, start_limit)
         duration = event.duration_minutes or CONFLICT_DEFAULT_MINUTES
