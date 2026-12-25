@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- XML-тема только для окна до старта Compose; Material 3 задаётся
+         в ui/theme/Theme.kt. Родитель — фреймворковый, без AppCompat. -->
+    <style name="Theme.SmartPlanner" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0F1216</item>
+        <item name="android:statusBarColor">#0F1216</item>
+        <item name="android:navigationBarColor">#0F1216</item>
+    </style>
+</resources>

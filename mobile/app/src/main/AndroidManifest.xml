@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Разрешение нужно только для локального Wi-Fi sync (раздел 6 плана):
+         телефон ходит на HTTP-сервер настольной версии в LAN.
+         Никаких облаков, аккаунтов и телеметрии. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Локальные напоминания (Q6b): уведомления, точные будильники на
+         плановые даты и перепланировка после перезагрузки. Всё работает
+         только с данными приложения на устройстве. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- SCHEDULE_EXACT_ALARM — Android 12–13 (pre-granted), USE_EXACT_ALARM —
+         Android 14+ для календарей/планировщиков (normal, при установке):
+         иначе на чистой установке Pixel/Samsung/Xiaomi точные будильники
+         запрещены и напоминания уходят в inexact-батчи. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Cleartext HTTP разрешён осознанно: sync идёт только по локальной
+         сети (http://<IP ПК>:8766), TLS для закрытой LAN в v1 не делаем
+         (PLAN-ANDROID-APK §6.2). В интернет приложение само не ходит. -->
+    <application
+        android:name=".SmartPlannerApp"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.SmartPlanner">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.SmartPlanner"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Напоминания: alarm → уведомление; экспорт наружу не нужен. -->
+        <receiver
+            android:name=".notifications.NotificationReceiver"
+            android:exported="false" />
+        <!-- BOOT_COMPLETED/MY_PACKAGE_REPLACED шлёт система — нужен exported. -->
+        <receiver
+            android:name=".notifications.BootReceiver"
+            android:exported="true"
+            android:directBootAware="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <!-- Смена времени/пояса: уже поставленные RTC-будильники
+                     надо пересчитать по новому локальному времени. -->
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <!-- Выдали точные будильники: inexact-постановки обновить на exact. -->
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

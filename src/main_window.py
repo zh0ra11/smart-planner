@@ -62,6 +62,7 @@ from .config import (
     SOUND_REPEAT_DEFAULT,
     SOUND_REPEAT_OPTIONS,
     UI_SCALE_OPTIONS,
+    get_data_dir,
     get_icon_path,
 )
 from .api_server import ApiServer
@@ -633,6 +634,15 @@ class MainWindow(QMainWindow):
         title_col.addWidget(self._subtitle)
         layout.addLayout(title_col, 1)
         self._update_subtitle()
+
+        self._sync_btn = IconButton(
+            "sync",
+            tr("Синхронизация с Android: выключена"),
+            30, 17,
+            checkable=True,
+        )
+        self._sync_btn.clicked.connect(self._on_sync_header_clicked)
+        layout.addWidget(self._sync_btn)
 
         self._pin_btn = IconButton(
             "pin", "", 30, 17,
@@ -1664,6 +1674,20 @@ class MainWindow(QMainWindow):
         self._app_menu.addAction(act_export)
         self.addAction(act_export)
 
+        act_import_sp = QAction(
+            make_icon("import", t["text_muted"], 15), tr("Импорт с телефона (.sp)…"), self
+        )
+        act_import_sp.triggered.connect(self._import_sp)
+        self._app_menu.addAction(act_import_sp)
+        self.addAction(act_import_sp)
+
+        act_export_sp = QAction(
+            make_icon("export", t["text_muted"], 15), tr("Экспорт для Android (.sp)…"), self
+        )
+        act_export_sp.triggered.connect(self._export_sp)
+        self._app_menu.addAction(act_export_sp)
+        self.addAction(act_export_sp)
+
         self._app_menu.addSeparator()
 
         self._templates_menu = self._app_menu.addMenu(tr("Шаблоны"))
@@ -1840,6 +1864,11 @@ class MainWindow(QMainWindow):
         self._act_api_info = QAction(tr("Адрес и токен…"), self)
         self._act_api_info.triggered.connect(self._show_api_info)
         api_menu.addAction(self._act_api_info)
+
+        act_sync = QAction(tr("Синхронизация с Android…"), self)
+        act_sync.setIcon(make_icon("globe", t["text_muted"], 15))
+        act_sync.triggered.connect(self._open_sync_dialog)
+        self._app_menu.addAction(act_sync)
 
         self._plugins_menu = self._app_menu.addMenu(tr("Плагины"))
         self._plugins_menu.setIcon(make_icon("sparkle", t["text_muted"], 15))
@@ -2131,6 +2160,8 @@ class MainWindow(QMainWindow):
             self._notif_manager = None
 
     def _setup_integrations(self) -> None:
+        self._sync_dialog = None
+        self._sync_server = None
         self._api_server = ApiServer(
             self.storage, self.settings, parent=self
         )
@@ -2140,6 +2171,9 @@ class MainWindow(QMainWindow):
             if not ok:
                 self.settings.set("api_enabled", False)
                 self._act_api.setChecked(False)
+        self._update_sync_button()
+        if not self._smoke_test and self.settings.get("sync_auto_start", False):
+            QTimer.singleShot(0, self._auto_start_sync)
 
         self._plugin_manager = PluginManager(
             self.storage, self.settings, self, parent=self
@@ -2728,6 +2762,140 @@ class MainWindow(QMainWindow):
         )
         box.exec()
 
+    # ─── Синхронизация с Android ─────────────────────────────────────────────
+
+    def _ensure_sync_server(self):
+        """Общий SyncServer окна: живёт вне диалога и при «Работать в фоне»."""
+        server = getattr(self, "_sync_server", None)
+        if server is None:
+            from .sync_server import SyncServer
+
+            server = SyncServer(
+                data_dir=get_data_dir(),
+                storage=self.storage,
+                settings=self.settings,
+                parent=self,
+            )
+            # changed приходит из HTTP-потока сервера; Qt доставляет его в
+            # GUI-поток очередью, поэтому перезагрузка данных безопасна.
+            server.changed.connect(self._on_sync_changed)
+            server.state_changed.connect(self._update_sync_button)
+            if hasattr(server, "set_pairing_open"):
+                # Код пары — только при открытом окне синхронизации.
+                server.set_pairing_open(False)
+            self._sync_server = server
+            self._update_sync_button()
+        return server
+
+    def _update_sync_button(self) -> None:
+        button = getattr(self, "_sync_btn", None)
+        if button is None:
+            return
+        server = getattr(self, "_sync_server", None)
+        running = bool(server is not None and server.running)
+        button.blockSignals(True)
+        button.setChecked(running)
+        button.blockSignals(False)
+        refresh_icon = getattr(button, "_refresh_icon", None)
+        if callable(refresh_icon):
+            refresh_icon()
+        button.setToolTip(
+            tr("Синхронизация с Android: включена — открыть окно")
+            if running
+            else tr("Синхронизация с Android: выключена — запустить")
+        )
+
+    def _on_sync_header_clicked(self, _checked: bool = False) -> None:
+        server = self._ensure_sync_server()
+        if server.running:
+            # Повторный клик открывает окно (код, адрес, остановка), а не
+            # молча выключает сервер под работающим телефоном.
+            self._open_sync_dialog()
+            self._update_sync_button()
+            return
+        ok, message = server.start()
+        if ok:
+            self._toast(tr("Синхронизация запущена"))
+        else:
+            self._toast(message)
+        self._update_sync_button()
+
+    def _auto_start_sync(self) -> None:
+        if self._smoke_test or not self.settings.get("sync_auto_start", False):
+            return
+        server = self._ensure_sync_server()
+        if server.running:
+            return
+        ok, message = server.start()
+        if not ok:
+            self._toast(message)
+        self._update_sync_button()
+
+    def _open_sync_dialog(self) -> None:
+        from .sync_dialog import SyncDialog
+
+        dialog = getattr(self, "_sync_dialog", None)
+        if dialog is not None:
+            dialog.raise_()
+            dialog.activateWindow()
+            return
+        server = self._ensure_sync_server()
+        dialog = SyncDialog(
+            theme=self._theme,
+            parent=self,
+            data_dir=get_data_dir(),
+            storage=self.storage,
+            server=server,
+            settings=self.settings,
+        )
+        dialog.finished.connect(self._on_sync_dialog_finished)
+        self._sync_dialog = dialog
+        dialog.show()
+        self._update_sync_button()
+
+    def _on_sync_dialog_finished(self, _result: int = 0) -> None:
+        self._sync_dialog = None
+        self._update_sync_button()
+
+    def _on_sync_changed(self) -> None:
+        """После merge с телефоном перечитать данные и обновить виды."""
+        self._reload_after_external_change(reload_data=True)
+        server = getattr(self, "_sync_server", None)
+        # Автосинк не показывает тост на каждое изменение — только ручной.
+        if getattr(server, "last_sync_origin", "manual") != "auto":
+            self._toast(tr("Синхронизировано с телефоном"))
+
+    def _reload_after_external_change(self, reload_data: bool = True) -> None:
+        """Сбросить отложенный ввод заметок и перечитать данные с диска.
+
+        ``reload_data=False`` — события/архив/доставка уже перечитаны
+        вызывающим (импорт ``.sp``), остаётся перечитать заметки и виды.
+        Ошибка перезагрузки не должна ронять GUI.
+        """
+        try:
+            flush = getattr(self._notes_widget, "_flush", None)
+            if callable(flush):
+                flush()
+        except Exception:
+            pass
+        if reload_data:
+            try:
+                self.storage.load()
+                self.storage.payment_archive.load()
+                self.storage.deliveries.load()
+            except Exception:
+                pass
+        try:
+            self._notes_widget.store.load()
+            self._notes_widget._reload_list()
+        except Exception:
+            pass
+        try:
+            self._refresh_views()
+            self._refresh_event_dates()
+        except Exception:
+            pass
+
     def _toggle_plugins(self, checked: bool) -> None:
         self.settings.set("plugins_enabled", bool(checked))
         if checked:
@@ -2853,6 +3021,27 @@ class MainWindow(QMainWindow):
         if import_ics(self.storage, self):
             self._on_event_changed()
 
+    def _export_sp(self) -> None:
+        from .io_manager import export_sp_bundle
+
+        if export_sp_bundle(self.storage, self, data_dir=get_data_dir()):
+            self._toast(tr("Экспорт завершён"))
+
+    def _import_sp(self) -> None:
+        from .io_manager import import_sp_bundle
+
+        if import_sp_bundle(
+            self.storage,
+            self,
+            data_dir=get_data_dir(),
+            on_imported=self._on_sp_imported,
+        ):
+            self._toast(tr("Импорт завершён"))
+
+    def _on_sp_imported(self) -> None:
+        """После импорта .sp: заметки и виды (данные уже перечитаны)."""
+        self._reload_after_external_change(reload_data=False)
+
     def _stop_background_services(self) -> None:
         self._disconnect_screen_signals()
         self._disconnect_session_shutdown_hooks()
@@ -2864,6 +3053,26 @@ class MainWindow(QMainWindow):
             self._notif_manager.stop()
         if getattr(self, "_api_server", None):
             self._api_server.stop()
+        server = getattr(self, "_sync_server", None)
+        if server is not None:
+            try:
+                server.stop()
+            except Exception:
+                pass
+        dialog = getattr(self, "_sync_dialog", None)
+        if dialog is not None:
+            try:
+                dialog._tick_timer.stop()
+            except Exception:
+                pass
+            if server is None:
+                try:
+                    dialog.server.stop()
+                except Exception:
+                    pass
+        storage = getattr(self, "storage", None)
+        if storage is not None and hasattr(storage, "close"):
+            storage.close()
 
     def _quit(self) -> None:
         self._quitting = True

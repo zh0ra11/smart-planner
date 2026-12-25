@@ -1,0 +1,343 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 0 placeholder -->
+    <string name="placeholder_title">Smart Planner</string>
+    <string name="placeholder_subtitle">Андроид-превью · слой данных</string>
+    <string name="events_count">События: %1$d</string>
+    <string name="notes_count">Заметки: %1$d</string>
+    <string name="load_error">Ошибка загрузки: %1$s</string>
+
+    <!-- Вкладки -->
+    <string name="tab_plans">Планы</string>
+    <string name="tab_notes">Заметки</string>
+    <string name="tab_settings">Настройки</string>
+
+    <!-- Списки -->
+    <string name="add_event">Добавить событие</string>
+    <string name="add_note">Добавить заметку</string>
+    <string name="empty_today">На сегодня ничего нет</string>
+    <string name="empty_plans">Событий ещё нет</string>
+    <string name="empty_notes">Заметок ещё нет</string>
+    <string name="empty_search">Ничего не найдено</string>
+    <string name="plans_show_completed">Показать выполненные</string>
+    <string name="plans_hide_completed">Скрыть выполненные</string>
+    <string name="plans_all_completed_hidden">Все события выполнены — нажмите «Показать выполненные»</string>
+    <string name="search_hint">Поиск</string>
+    <string name="no_date">Без даты</string>
+    <string name="status_untitled">Без названия</string>
+
+    <!-- Форма -->
+    <string name="editor_new_event">Новое событие</string>
+    <string name="editor_edit_event">Событие</string>
+    <string name="editor_note">Заметка</string>
+    <string name="btn_save">Сохранить</string>
+    <string name="btn_delete">Удалить</string>
+    <string name="btn_back">Назад</string>
+    <string name="btn_cancel">Отмена</string>
+    <string name="btn_ok">ОК</string>
+    <string name="confirm_delete_title">Удалить?</string>
+    <string name="confirm_delete_text">Запись будет убрана из базы. На телефоне это не отменить.</string>
+
+    <!-- Поля события -->
+    <string name="f_title">Название</string>
+    <string name="f_date">Дата</string>
+    <string name="f_time">Время</string>
+    <string name="f_description">Описание</string>
+    <string name="f_tags">Теги</string>
+    <string name="f_tags_hint">финансы, работа</string>
+    <string name="f_recurrence">Повтор</string>
+    <string name="f_payment">Оплата</string>
+    <string name="f_cost">Стоимость</string>
+    <string name="f_habit">Привычка</string>
+    <string name="f_important">Важное</string>
+    <string name="f_notify">Напоминать</string>
+    <string name="f_done_today">Готово сегодня</string>
+    <string name="f_note_body">Текст</string>
+
+    <string name="err_title_empty">Введите название</string>
+    <string name="err_date_format">Формат ГГГГ-ММ-ДД, например 2026-03-01</string>
+    <string name="err_time_format">Формат ЧЧ:ММ, например 14:00</string>
+
+    <!-- Повторения -->
+    <string name="rec_title">Повторение</string>
+    <string name="rec_none">Без повтора</string>
+    <string name="rec_daily">Каждый день</string>
+    <string name="rec_weekly">Каждую неделю</string>
+    <string name="rec_biweekly">Раз в две недели</string>
+    <string name="rec_monthly">Каждый месяц</string>
+    <string name="rec_yearly">Каждый год</string>
+    <string name="rec_day_of_month">День %1$s месяца</string>
+    <string name="rec_custom_hint">Своё: every_days:10, every_calendar:1h3d2m1y</string>
+    <string name="badge_habit">привычка</string>
+    <string name="badge_important">важное</string>
+
+    <!-- Папки заметок -->
+    <string name="folder_all">Все</string>
+    <string name="folder_untagged">Без тега</string>
+
+    <!-- Настройки -->
+    <string name="settings_storage">Хранилище</string>
+    <string name="settings_sp_title">Обмен с ПК (.sp)</string>
+    <string name="settings_sp_hint">Архив содержит все файлы данных, включая неизвестные. Для быстрого обмена без файла используйте «Синхронизация с ПК» по Wi-Fi ниже.</string>
+    <string name="settings_export">Экспорт .sp</string>
+    <string name="settings_import">Импорт .sp</string>
+    <string name="settings_about">О приложении</string>
+    <string name="settings_about_text">Локальная база в памяти приложения. Без аккаунта, облаков и сервисов Google. Обмен с настольной версией — файл .sp.</string>
+
+    <!-- Сообщения -->
+    <string name="msg_export_ok">Экспортировано в файл</string>
+    <string name="msg_export_fail">Ошибка экспорта: %1$s</string>
+    <string name="msg_import_ok">Импортировано файлов: %1$s, пропущено: %2$s</string>
+    <string name="msg_import_fail">Ошибка импорта: %1$s</string>
+    <string name="msg_write_fail">Не удалось сохранить: %1$s</string>
+    <string name="msg_read_fail">Не удалось прочитать файл: %1$s</string>
+    <string name="msg_generic_fail">Ошибка: %1$s</string>
+
+    <!-- Вкладка «Календарь» -->
+    <string name="tab_calendar">Календарь</string>
+    <string name="calendar_month_title">%1$s %2$d</string>
+    <string name="calendar_goto_today">Сегодня</string>
+    <string name="calendar_empty">На этот день событий нет</string>
+
+    <!-- Локальные уведомления (Q6b) -->
+    <string name="notif_title">Уведомления</string>
+    <string name="notif_status_on">Уведомления: включены</string>
+    <string name="notif_status_off">Уведомления выключены — напоминания не появятся</string>
+    <string name="notif_exact_on">Точные будильники: разрешены</string>
+    <string name="notif_exact_off">Точные будильники не разрешены — напоминания могут задерживаться</string>
+    <string name="notif_allow">Разрешить уведомления</string>
+    <string name="notif_allow_exact">Разрешить точные будильники</string>
+    <string name="notif_test">Проверить уведомление</string>
+    <string name="notif_channel_name">События</string>
+    <string name="notif_channel_desc">Напоминания о событиях и оплатах</string>
+    <string name="notif_snooze">Отложить 10 мин</string>
+    <string name="notif_test_title">Smart Planner</string>
+    <string name="notif_test_text">Тестовое уведомление: приложение умеет напоминать о событиях</string>
+
+    <!-- Вкладка «Оплаты» (Q6c) -->
+    <string name="tab_payments">Оплаты</string>
+    <string name="payments_empty">Активных оплат нет</string>
+    <string name="payments_overdue">Просрочено</string>
+    <string name="payments_history">История оплат</string>
+    <string name="payments_history_empty">История пуста — включите «Историю» у оплаты, чтобы вести записи</string>
+    <string name="payments_paid_on">оплата %1$s</string>
+    <string name="payments_due">за %1$s</string>
+    <string name="payments_clear">Очистить историю</string>
+    <string name="payments_clear_title">Очистить всю историю?</string>
+    <string name="payments_clear_text">Записи удалятся, соответствующие отметки у событий будут сняты, сроки откроются.</string>
+    <string name="payments_delete_title">Удалить запись?</string>
+    <string name="payments_delete_text">Отметка оплаты «%1$s» будет снята, срок снова откроется.</string>
+    <string name="f_payment_history">История</string>
+
+    <!-- Шаблоны (Q6e) -->
+    <string name="templates_title">Шаблоны</string>
+    <string name="templates_hint">Примените сохранённый сценарий к любому дню. Шаблоны создаются из событий в редакторе.</string>
+    <string name="templates_empty">Шаблонов пока нет — сохраните событие как шаблон в редакторе</string>
+    <string name="templates_apply">Применить</string>
+    <string name="templates_as">Сохранить как шаблон</string>
+    <string name="templates_as_title">Название шаблона</string>
+    <string name="templates_saved">Сохранено как шаблон</string>
+    <string name="templates_delete_title">Удалить шаблон?</string>
+    <string name="templates_delete_text">Шаблон «%1$s» будет удалён из списка. Созданные ранее события останутся.</string>
+    <string name="templates_no_steps">Пустой шаблон</string>
+    <string name="templates_untitled">Без названия</string>
+    <string name="templates_duration">%1$d мин</string>
+    <string name="templates_steps">шагов: %1$d</string>
+    <string name="msg_templates_applied">Создано событий: %1$s</string>
+
+    <!-- Быстрый ввод (Q6d) -->
+    <string name="quick_input_title">Быстрый ввод</string>
+    <string name="quick_input_hint">встреча завтра в 14:30 #работа</string>
+    <string name="quick_input_parse">Разобрать</string>
+    <string name="quick_input_failed">Не удалось разобрать фразу</string>
+    <string name="quick_input_fallback">Событие</string>
+
+    <!-- Wi-Fi синхронизация с ПК -->
+    <string name="sync_title">Синхронизация с ПК</string>
+    <string name="sync_hint">Включите на ПК «Синхронизация с Android», телефон и ПК должны быть в одной Wi-Fi сети. Нажмите «Найти ПК» или введите адрес (http:// можно не писать, порт 8766 по умолчанию) и 6-значный код.</string>
+    <string name="sync_address">Адрес ПК</string>
+    <string name="sync_address_hint" translatable="false">192.168.1.10:8766</string>
+    <string name="sync_find">Найти ПК</string>
+    <string name="sync_searching">Поиск…</string>
+    <string name="sync_found">Найден ПК: %1$s (%2$s)</string>
+    <string name="sync_not_found">ПК не найден: проверьте одну Wi-Fi сеть и разрешите Smart Planner в брандмауэре Windows (порты 8766/8767)</string>
+    <string name="sync_code">Код пары</string>
+    <string name="sync_connect">Подключить</string>
+    <string name="sync_connected">Подключено: %1$s</string>
+    <string name="sync_now">Синхронизировать</string>
+    <string name="sync_unpair">Отвязать</string>
+    <string name="sync_retry">Повторить</string>
+    <string name="sync_paired">Пара с ПК создана</string>
+    <string name="sync_ok">Синхронизация завершена</string>
+    <string name="sync_not_paired">Сначала подключитесь к ПК</string>
+    <string name="sync_err_url">Неверный адрес: нужен http://IP:порт</string>
+    <string name="sync_err_code">Код — 6 цифр</string>
+    <string name="sync_server_error">ПК ответил: %1$s</string>
+    <string name="sync_net_error">Ошибка сети: %1$s</string>
+    <string name="sync_snapshot_error">%1$s повреждён: почините или удалите файл, затем повторите</string>
+    <string name="sync_summary">Изменения: %1$s</string>
+    <string name="sync_conflicts">Конфликты: %1$d (решил ПК)</string>
+    <string name="sync_warnings">Предупреждения: %1$s</string>
+    <string name="sync_mode_title">На телефоне уже есть данные</string>
+    <string name="sync_mode_text">Выберите, что сделать с данными телефона при первой синхронизации.</string>
+    <string name="sync_mode_merge">Объединить с данными ПК (рекомендуется)</string>
+    <string name="sync_mode_replace">Заменить телефон данными ПК</string>
+
+    <!-- Диагностика -->
+    <string name="debug_title">Диагностика</string>
+    <string name="debug_hint">Сохраняет txt-отчёт с данными устройства и журналом в папку «Загрузки». Такой же отчёт пишется автоматически при падении приложения.</string>
+    <string name="debug_save">Сохранить лог в Загрузки</string>
+    <string name="debug_saved">Сохранено: %1$s</string>
+    <string name="debug_save_fail">Не удалось сохранить лог в Загрузки</string>
+
+    <!-- Q6g: вкладка «Время» -->
+    <string name="tab_time">Время</string>
+    <string name="time_tab_clocks">Часы</string>
+    <string name="time_tab_timer">Таймер</string>
+    <string name="time_tab_stopwatch">Секундомер</string>
+    <string name="time_tab_pomodoro">Pomodoro</string>
+    <string name="time_tab_date">Дата</string>
+    <string name="time_clocks_empty">Часов пока нет — добавьте город</string>
+    <string name="time_add_clock">Добавить часы</string>
+    <string name="time_add_local">Мой часовой пояс</string>
+    <string name="time_minutes">Минуты</string>
+    <string name="time_seconds">Секунды</string>
+    <string name="time_hours">Часы</string>
+    <string name="time_days">Дни</string>
+    <string name="time_months">Месяцы</string>
+    <string name="time_years">Годы</string>
+    <string name="time_minutes_short">%1$d мин</string>
+    <string name="time_start">Старт</string>
+    <string name="time_pause">Пауза</string>
+    <string name="time_reset">Сброс</string>
+    <string name="time_lap">Круг</string>
+    <string name="time_lap_n">Круг %1$d</string>
+    <string name="time_pomodoro_work">Работа</string>
+    <string name="time_pomodoro_rest">Отдых</string>
+    <string name="time_pomodoro_work_min">Работа, мин</string>
+    <string name="time_pomodoro_rest_min">Отдых, мин</string>
+    <string name="time_pomodoro_skip">Пропустить</string>
+    <string name="time_pomodoro_cycles">Кругов: %1$d</string>
+    <string name="time_date_hint">Сдвиг от текущего времени или сколько прошло от даты</string>
+    <string name="time_date_past">В прошлом</string>
+    <string name="time_date_future">В будущем</string>
+    <string name="time_date_result">Дата: %1$s</string>
+    <string name="time_date_field">Дата для «Прошло времени»</string>
+    <string name="time_elapsed_button">Прошло времени</string>
+    <string name="time_elapsed_result">Прошло времени: %1$s</string>
+    <string name="time_date_future_msg">Дата ещё не наступила.</string>
+    <string name="time_diff_years">%1$d г.</string>
+    <string name="time_diff_months">%1$d мес.</string>
+    <string name="time_diff_days">%1$d дн.</string>
+    <string name="time_zero_days">0 дней</string>
+
+    <!-- Q6g: доставка -->
+    <string name="tab_delivery">Доставка</string>
+    <string name="delivery_new">Создать план доставки</string>
+    <string name="delivery_edit_title">План доставки</string>
+    <string name="delivery_edit">Изменить</string>
+    <string name="delivery_empty">Планов доставки пока нет. Создайте план: отметьте дни доставки, оплат и использования — события появятся в «Планах» и «Оплатах».</string>
+    <string name="delivery_no_dates">Даты не выбраны</string>
+    <string name="delivery_summary">Доставок: %1$d · Оплат: %2$d · Использований: %3$d</string>
+    <string name="delivery_counts">Количество дней использования: %1$d · доставок: %2$d · оплат: %3$d</string>
+    <string name="delivery_currency">Валюта оплат</string>
+    <string name="delivery_history">История</string>
+    <string name="delivery_kind_delivery">Доставка</string>
+    <string name="delivery_kind_payment">Оплата</string>
+    <string name="delivery_kind_usage">Использование</string>
+    <string name="delivery_hint">Клик — поставить или убрать, долгое нажатие — очистить день. Завершённые дни не меняются, пока их не очистить.</string>
+    <string name="delivery_payment_title">Оплата по плану доставки</string>
+    <string name="delivery_payment_hint">Название, дата и валюта берутся из плана доставки.</string>
+    <string name="delivery_payment_amount">Сумма, %1$s</string>
+    <string name="delivery_payment_err_amount">Сумма должна быть числом.</string>
+    <string name="delivery_delete_title">Удалить план доставки?</string>
+    <string name="delivery_delete_text">План «%1$s» и связанные с ним события будут удалены.</string>
+    <string name="delivery_err_title">Введите название плана.</string>
+    <string name="delivery_err_days">Отметьте хотя бы один день доставки, оплаты или использования.</string>
+
+    <!-- Q6g: интерфейс и меню -->
+    <string name="btn_close">Закрыть</string>
+    <string name="tab_more">Ещё</string>
+    <string name="settings_interface">Интерфейс</string>
+    <string name="settings_language">Язык</string>
+    <string name="settings_lang_system">Системный</string>
+    <string name="settings_lang_ru">Русский</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_nav_position">Расположение меню</string>
+    <string name="settings_nav_bottom">Снизу</string>
+    <string name="settings_nav_side">Сбоку</string>
+    <string name="settings_tabs">Вкладки</string>
+    <string name="settings_tabs_hint">На нижней панели — до 4 вкладок и «Ещё»; скрытые и лишние пункты уходят в «Ещё». На боковой и правой панели видны все отмеченные вкладки (справа — только значки).</string>
+    <string name="settings_theme">Тема</string>
+    <string name="settings_theme_dark">Тёмная</string>
+    <string name="settings_theme_light">Светлая</string>
+    <string name="settings_theme_system">Системная</string>
+
+    <!-- Q6h (0.3.1): тема, меню справа, оплаты, часы, календарь, напоминания -->
+    <string name="settings_theme_amoled">AMOLED</string>
+    <string name="settings_nav_right">Справа</string>
+    <string name="payments_history_show">Показать историю оплат</string>
+    <string name="payments_history_hide">Скрыть историю оплат</string>
+    <string name="time_sync_pc">Синхронизировать с ПК</string>
+    <string name="time_sync_pc_busy">Синхронизация…</string>
+    <string name="time_clocks_synced">Часы синхронизированы с ПК: %1$s</string>
+    <string name="time_clocks_none_on_pc">На ПК не найдено подходящих часов</string>
+    <string name="tab_habits">Привычки</string>
+    <string name="tab_important">Важное</string>
+    <string name="editor_new_habit">Новая привычка</string>
+    <string name="important_new">Новое важное</string>
+    <string name="habits_empty">Привычек пока нет</string>
+    <string name="habits_empty_hint">Создайте привычку — зарядку, чтение, прогулку — и отмечайте её по дням.</string>
+    <string name="habits_summary_today">Сегодня %1$d из %2$d</string>
+    <string name="habits_today_done">Сегодня сделано</string>
+    <string name="habits_mark_today">Отметить сегодня</string>
+    <string name="habits_stats">Серия: %1$d · Всего отметок: %2$d</string>
+    <string name="habits_total_days">Всего дней: %1$d</string>
+    <string name="habits_week_done">За 7 дней: %1$d/7</string>
+    <string name="important_empty">В этом месяце ничего нет</string>
+    <string name="important_empty_hint">Отметьте «Важное» в событии — день рождения, юбилей или годовщину — и оно появится здесь.</string>
+    <string name="important_choose_month">Выбрать месяц</string>
+    <string name="calendar_mode_1m">1м</string>
+    <string name="calendar_mode_3m">3м</string>
+    <string name="calendar_mode_year">Год</string>
+    <string name="calendar_pick_title">Выбор месяца и года</string>
+    <string name="f_notify_when">Когда напоминать</string>
+    <string name="notify_title">Напоминание</string>
+    <string name="notify_at_event">В момент события</string>
+    <string name="notify_before_min">За %1$d мин</string>
+    <string name="notify_before_hour">За %1$d ч</string>
+    <string name="notify_before_day">За %1$d дн</string>
+    <string name="notify_custom">Своё значение…</string>
+    <string name="notify_custom_minutes">За сколько минут</string>
+    <string name="notify_custom_error">Введите целое число минут</string>
+    <!-- Q6i (0.3.2): часы в «Планах», кнопка «Назад» -->
+    <string name="plans_sync_clocks">Часы с ПК</string>
+    <string name="plans_sync_full">Синхронизировать</string>
+    <string name="settings_back">Кнопка «Назад»</string>
+    <string name="settings_back_exit">Закрыть приложение сразу</string>
+    <string name="settings_back_default_tab">Первое назад открывает выбранную вами страницу по умолчанию, второе назад закрывает</string>
+    <string name="settings_back_double">Чтобы выйти — нажмите назад два раза</string>
+    <string name="settings_default_tab">Страница по умолчанию</string>
+    <string name="back_press_again">Нажмите «Назад» ещё раз, чтобы выйти</string>
+    <string name="scroll_left">Прокрутить влево</string>
+    <string name="scroll_right">Прокрутить вправо</string>
+    <string name="reliability_title">Надёжность напоминаний</string>
+    <string name="reliability_autostart">Автозапуск</string>
+    <string name="reliability_battery">Батарея без ограничений</string>
+    <string name="reliability_notif_settings">Настройки уведомлений</string>
+    <string name="reliability_hint_xiaomi">Xiaomi/Redmi/HyperOS: включите «Автозапуск» для Smart Planner и выберите «Без ограничений» в экономии батареи, иначе после перезагрузки напоминания не восстановятся.</string>
+    <string name="reliability_hint_samsung">Samsung One UI: Настройки → Батарея → Ограничения фоновой активности → уберите Smart Planner из «Спящих приложений» и разрешите фоновую активность.</string>
+    <string name="reliability_hint_vivo">Vivo/iQOO: разрешите «Автозапуск» и «Высокое фоновое энергопотребление» для Smart Planner, иначе после перезагрузки напоминания могут задерживаться.</string>
+    <string name="reliability_hint_oppo">OPPO/Realme: разрешите «Автозапуск» и «Фоновая активность» для Smart Planner в настройках батареи.</string>
+    <string name="reliability_hint_oneplus">OnePlus: разрешите «Автозапуск» и снимите оптимизацию батареи для Smart Planner.</string>
+    <string name="reliability_hint_huawei">Huawei/Honor EMUI: добавьте Smart Planner в «Защищённые приложения» и разрешите автозапуск, иначе напоминания могут задерживаться.</string>
+    <string name="reliability_hint_pixel">Pixel/AOSP: точные будильники и уведомления работают сразу; если напоминания задерживаются, снимите ограничения батареи для Smart Planner.</string>
+    <string name="reliability_hint_other">Если напоминания задерживаются или пропадают после перезагрузки, разрешите автозапуск и снимите ограничения батареи для Smart Planner в настройках системы.</string>
+    <string name="sync_auto_title">Автосинхронизация</string>
+    <string name="sync_auto_hint">Пока приложение открыто: синхронизация с ПК при открытии и при изменениях по Wi‑Fi.</string>
+    <string name="sync_auto_unavailable">Автосинхронизация недоступна: ПК старой версии или не подтвердил себя. Нажмите «Синхронизировать» вручную.</string>
+    <string name="sync_auto_auth_error">Автосинхронизация остановлена: ПК не узнал пару. Подключитесь заново.</string>
+    <string name="sync_auto_offline">ПК недоступен — повторим позже.</string>
+    <string name="sync_waiting_choice">Ожидает выбора: нажмите «Синхронизировать» и выберите «Объединить» или «Заменить».</string>
+    <string name="sync_retry_later">Данные менялись во время синхронизации — попробуйте ещё раз.</string>
+</resources>

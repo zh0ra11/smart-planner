@@ -71,9 +71,11 @@ def plan_day(
     slot_minutes = max(5, int(slot_minutes or DEFAULT_SLOT_MINUTES))
     buffer_minutes = max(0, min(120, int(buffer_minutes or 0)))
 
-    # Кандидаты: планы без даты и события выбранного дня без времени.
+    # Кандидаты: планы без даты (не привычки/оплаты) и события выбранного
+    # дня без времени. Повторения без даты не раскладываем — у них своя дата.
     candidates: List[Event] = [
-        event for event in storage.undated() if not event.is_done
+        event for event in storage.planner_undated()
+        if not event.is_done and not event.recurrence
     ]
     seen = {event.id for event in candidates}
     for event in storage.for_date(target_date):

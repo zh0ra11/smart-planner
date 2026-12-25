@@ -206,6 +206,7 @@ class PaymentArchive:
                 if not (
                     item.source_event_id == record.source_event_id
                     and item.paid_on == record.paid_on
+                    and item.due_date == record.due_date
                 )
             ]
             self._records.append(record)

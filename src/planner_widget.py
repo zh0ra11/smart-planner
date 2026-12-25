@@ -37,6 +37,7 @@ from .theme import get_palette
 from .widgets import (
     EmptyState,
     IconButton,
+    ScrollPreserver,
     SegmentedControl,
     attach_middle_click,
     section_title,
@@ -311,6 +312,7 @@ class PlannerWidget(QWidget):
 
         scroll.setWidget(self._container)
         layout.addWidget(scroll, 1)
+        self._scroll_preserver = ScrollPreserver(scroll)
 
         # Быстрое добавление плана без даты
         quick = QFrame()
@@ -424,7 +426,7 @@ class PlannerWidget(QWidget):
                 self.settings.set("planner_period", index)
             if hasattr(self, "_search_input") and self._search_input.text():
                 self._search_input.clear()
-            self.refresh()
+            self.refresh(reset_scroll=True)
 
     def _show_upcoming(self) -> None:
         self._past_mode = False
@@ -435,7 +437,7 @@ class PlannerWidget(QWidget):
         if self._search_input.text():
             self._search_input.clear()
         self._visible_limit = self._page_size
-        self.refresh()
+        self.refresh(reset_scroll=True)
 
     def _on_past_toggled(self, checked: bool) -> None:
         self._past_mode = checked
@@ -446,7 +448,7 @@ class PlannerWidget(QWidget):
             if self._search_input.text():
                 self._search_input.clear()
             self._visible_limit = self._page_size
-        self.refresh()
+        self.refresh(reset_scroll=True)
 
     def _on_search_toggled(self, checked: bool) -> None:
         self._search_wrap.setVisible(checked)
@@ -460,7 +462,7 @@ class PlannerWidget(QWidget):
         elif self._search_input.text():
             self._search_input.clear()
         else:
-            self.refresh()
+            self.refresh(reset_scroll=True)
 
     def _on_search_text_changed(self, text: str) -> None:
         # Поиск запускается только по Enter или кнопке-лупе. Пока человек
@@ -469,7 +471,7 @@ class PlannerWidget(QWidget):
         if not text.strip():
             self._search_timer.stop()
             self._visible_limit = self._page_size
-            self.refresh()
+            self.refresh(reset_scroll=True)
 
     def _on_search_submitted(self) -> None:
         self._visible_limit = self._page_size
@@ -484,12 +486,14 @@ class PlannerWidget(QWidget):
     def _apply_search(self) -> None:
         query = self._search_input.text().strip()
         if not query:
-            self.refresh()
+            self.refresh(reset_scroll=True)
             return
         results = self.storage.search(query)
+        self._scroll_preserver.capture()
         self._clear()
         self._render_search(query, results)
         self._main_layout.addStretch(1)
+        self._scroll_preserver.restore(reset=True)
         self._fade_in_results()
 
     def _fade_in_results(self) -> None:
@@ -517,7 +521,7 @@ class PlannerWidget(QWidget):
         self._done_toggle.setIcon(
             make_icon("check", t["accent"] if checked else t["text_faint"], 12)
         )
-        self.refresh()
+        self.refresh(reset_scroll=True)
 
     # ─── Содержимое ─────────────────────────────────────────────────────────
 
@@ -538,23 +542,27 @@ class PlannerWidget(QWidget):
             event for event in events if not self._is_done(event)
         ]
 
-    def refresh(self) -> None:
-        self._clear()
+    def refresh(self, reset_scroll: bool = False) -> None:
+        self._scroll_preserver.capture()
+        try:
+            self._clear()
 
-        query = (
-            self._search_input.text().strip()
-            if hasattr(self, "_search_input") else ""
-        )
-        if query:
-            self._render_search(query)
-        elif self._past_mode:
-            self._render_past()
-        elif self._period_days == 0:
-            self._render_now()
-        else:
-            self._render_period()
+            query = (
+                self._search_input.text().strip()
+                if hasattr(self, "_search_input") else ""
+            )
+            if query:
+                self._render_search(query)
+            elif self._past_mode:
+                self._render_past()
+            elif self._period_days == 0:
+                self._render_now()
+            else:
+                self._render_period()
 
-        self._main_layout.addStretch(1)
+            self._main_layout.addStretch(1)
+        finally:
+            self._scroll_preserver.restore(reset=reset_scroll)
 
     def _set_section_count(self, count: int) -> None:
         if not hasattr(self, "_section_count"):
@@ -794,6 +802,7 @@ class PlannerWidget(QWidget):
 
     def _show_more(self) -> None:
         self._visible_limit += self._page_size
+        # Новые карточки дописываются ниже — текущая позиция сохраняется.
         self.refresh()
 
     def _add_date_header(
@@ -838,9 +847,12 @@ class PlannerWidget(QWidget):
     ) -> None:
         ev = self.storage.get(event_id)
         if ev:
-            target = day or self._event_date(ev)
-            if not target:
+            if ev.payment:
                 target = date.today().isoformat()
+            else:
+                target = day or self._event_date(ev)
+                if not target:
+                    target = date.today().isoformat()
             self.storage.set_done_on(ev, target, not ev.done_on(target))
             self.refresh()
             self.event_changed.emit()

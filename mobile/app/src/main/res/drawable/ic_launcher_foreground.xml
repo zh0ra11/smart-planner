@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Календарная сетка: рамка + две строки точек -->
+    <path
+        android:pathData="M34,32h40a4,4 0 0 1 4,4v36a4,4 0 0 1 -4,4H34a4,4 0 0 1 -4,-4V36a4,4 0 0 1 4,-4z"
+        android:strokeColor="#E8EDF5"
+        android:strokeWidth="4"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M30,46h48"
+        android:strokeColor="#E8EDF5"
+        android:strokeWidth="4" />
+    <path
+        android:pathData="M42,28v10M66,28v10"
+        android:strokeColor="#E8EDF5"
+        android:strokeWidth="4" />
+    <path
+        android:pathData="M42,58m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0"
+        android:fillColor="#7BA4FF" />
+    <path
+        android:pathData="M54,58m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0"
+        android:fillColor="#E8EDF5" />
+    <path
+        android:pathData="M66,58m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0"
+        android:fillColor="#E8EDF5" />
+    <path
+        android:pathData="M42,70m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0"
+        android:fillColor="#E8EDF5" />
+    <path
+        android:pathData="M54,70m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0"
+        android:fillColor="#7BA4FF" />
+</vector>

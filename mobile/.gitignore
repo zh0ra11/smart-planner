@@ -1,0 +1,16 @@
+# Gradle / сборка
+.gradle/
+build/
+app/build/
+local.properties
+
+# IDE
+.idea/
+*.iml
+.kotlin/
+
+# Ключи релиза не коммитить
+release-signing/
+keystore.properties
+*.keystore
+*.jks

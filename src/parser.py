@@ -74,7 +74,8 @@ _MONTHS_RU = {
     "сентября": 9, "октября": 10, "ноября": 11, "декабря": 12,
 }
 _P_DATE_EXPLICIT = re.compile(
-    r"(\d{1,2})\s+(" + "|".join(_MONTHS_RU.keys()) + r")(?:\s+(\d{4}))?", _RE_FLAGS
+    r"(\d{1,2})(?:\s*[-–]?\s*(?:го|ого|ое|е))?\s+("
+    + "|".join(_MONTHS_RU.keys()) + r")(?:\s+(\d{4}))?", _RE_FLAGS
 )
 _P_DATE_ISO = re.compile(r"\b(\d{4}-\d{2}-\d{2})\b")
 _P_DATE_SHORT = re.compile(r"\b(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?\b")
@@ -141,7 +142,11 @@ _P_DURATION = re.compile(
 )
 
 # Время
-_P_TIME_HM = re.compile(r"\b(?:в|во|к|на|at|around|by)?\s*(\d{1,2}):(\d{2})\b", _RE_FLAGS)
+_P_TIME_HM = re.compile(
+    r"\b(?:в|во|к|на|at|around|by)?\s*(\d{1,2}):(\d{2})\b"
+    r"(?:\s*(am|pm|утра|дня|вечера|ночи))?",
+    _RE_FLAGS,
+)
 _P_TIME_HOURS = re.compile(
     r"\b(?:в|во|к|на)\s+(\d{1,2})\s*(?:час(?:а|ов)?|ч)\b"
     r"(?:\s*(утра|дня|вечера|ночи))?",
@@ -176,7 +181,7 @@ _MONTHS_EN = {
 }
 _MONTHS_EN_RE = "|".join(sorted(_MONTHS_EN, key=len, reverse=True))
 _P_DATE_EN_DM = re.compile(
-    r"\b(\d{1,2})\s+(" + _MONTHS_EN_RE + r")(?:,?\s+(\d{4}))?\b", _RE_FLAGS
+    r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(" + _MONTHS_EN_RE + r")(?:,?\s+(\d{4}))?\b", _RE_FLAGS
 )
 _P_DATE_EN_MD = re.compile(
     r"\b(" + _MONTHS_EN_RE + r")\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b",
@@ -257,10 +262,19 @@ _P_DAY_PART_EN = re.compile(
     r"\b(?:in\s+the|this|tomorrow|today)\s+(morning|afternoon|evening)\b|\bat\s+night\b",
     _RE_FLAGS,
 )
+_P_DAY_PART_EN_BARE = re.compile(
+    r"\b(morning|afternoon|evening)\b|\bat\s+night\b", _RE_FLAGS
+)
 _DAY_PART_TIME_EN = {
     "morning": "09:00", "afternoon": "13:00",
     "evening": "18:00", "night": "23:00",
 }
+_P_EVERY_N_DAYS_RU = re.compile(
+    r"(?:каждые|каждый|раз\s+в)\s+(\d+)\s+(?:день|дня|дней)\b", _RE_FLAGS
+)
+_P_EVERY_N_HOURS_RU = re.compile(
+    r"(?:каждые|каждый|раз\s+в)\s+(\d+)\s+(?:час|часа|часов)\b", _RE_FLAGS
+)
 
 
 # ─── Вспомогательное ─────────────────────────────────────────────────────────
@@ -273,6 +287,7 @@ def _clean_title(text: str, fallback: str) -> str:
     edge_prepositions = {
         "в", "во", "на", "к", "ко", "с", "со", "до", "после",
         "через", "у", "по", "около", "примерно",
+        "by", "on", "at", "for", "in", "from",
     }
     while words and words[0].lower() in edge_prepositions:
         words.pop(0)
@@ -326,6 +341,213 @@ def _apply_relative_clock(result: ParseResult, minutes: int) -> None:
     dt = datetime.now() + timedelta(minutes=minutes)
     result.date = dt.date().isoformat()
     result.time = dt.strftime("%H:%M")
+
+
+def _future_date(
+    day: int, month: int, year: Optional[int], today: date
+) -> Optional[date]:
+    """Дата с месяцем/днём; без года — ближайшая будущая (29 февраля ищет
+    следующий високосный год)."""
+    if year is not None:
+        try:
+            return date(int(year), month, day)
+        except ValueError:
+            return None
+    candidate_year = today.year
+    for _ in range(9):
+        try:
+            candidate = date(candidate_year, month, day)
+        except ValueError:
+            candidate_year += 1
+            continue
+        if candidate < today:
+            candidate_year += 1
+            continue
+        return candidate
+    return None
+
+
+def _add_days_safe(today: date, days: int) -> Optional[str]:
+    try:
+        if days < 0 or days > 3_650_000:
+            return None
+        return (today + timedelta(days=days)).isoformat()
+    except (OverflowError, ValueError):
+        return None
+
+
+def _add_weeks_safe(today: date, weeks: int) -> Optional[str]:
+    return _add_days_safe(today, weeks * 7) if weeks <= 521_428 else None
+
+
+def _add_months_safe(today: date, months: int) -> Optional[str]:
+    if months < 0 or months > 12_000:
+        return None
+    try:
+        month = today.month + months
+        year = today.year + (month - 1) // 12
+        month = (month - 1) % 12 + 1
+        day = min(today.day, _calendar.monthrange(year, month)[1])
+        return date(year, month, day).isoformat()
+    except (OverflowError, ValueError):
+        return None
+
+
+def _cut(text: str, match) -> str:
+    return text[:match.start()] + text[match.end():]
+
+
+def _extract_dates_early(
+    working: str, today: date, result: ParseResult
+) -> str:
+    """Полные даты и относительные даты разбираются ДО времени.
+
+    Иначе «к 15 января» превращается в 15:00 без даты, а «tomorrow
+    morning» теряет «завтра». Поздние блоки в parse_input остаются как
+    страховка для форм, которые не покрыты здесь.
+    """
+    if result.date:
+        return working
+
+    # 1. Даты с названием месяца (RU «15 января», «25-го января»; EN).
+    m = _P_DATE_EXPLICIT.search(working)
+    if m:
+        d = _future_date(
+            int(m.group(1)), _MONTHS_RU[m.group(2).lower()],
+            int(m.group(3)) if m.group(3) else None, today,
+        )
+        if d is not None:
+            result.date = d.isoformat()
+            return _cut(working, m)
+
+    m = _P_DATE_EN_DM.search(working)
+    if m:
+        d = _future_date(
+            int(m.group(1)), _MONTHS_EN[m.group(2).lower()],
+            int(m.group(3)) if m.group(3) else None, today,
+        )
+        if d is not None:
+            result.date = d.isoformat()
+            return _cut(working, m)
+
+    m = _P_DATE_EN_MD.search(working)
+    if m:
+        d = _future_date(
+            int(m.group(2)), _MONTHS_EN[m.group(1).lower()],
+            int(m.group(3)) if m.group(3) else None, today,
+        )
+        if d is not None:
+            result.date = d.isoformat()
+            return _cut(working, m)
+
+    # 2. ISO и краткая дата.
+    m = _P_DATE_ISO.search(working)
+    if m:
+        try:
+            result.date = date.fromisoformat(m.group(1)).isoformat()
+            return _cut(working, m)
+        except ValueError:
+            pass
+
+    m = _P_DATE_SHORT.search(working)
+    if m:
+        d_n, mo_n = int(m.group(1)), int(m.group(2))
+        if m.group(3):
+            try:
+                result.date = date(int(m.group(3)), mo_n, d_n).isoformat()
+                return _cut(working, m)
+            except ValueError:
+                pass
+        else:
+            d = _future_date(d_n, mo_n, None, today)
+            if d is not None:
+                result.date = d.isoformat()
+                return _cut(working, m)
+
+    # 3. Относительные даты: «послезавтра» раньше «завтра», English
+    # «day after tomorrow» раньше «tomorrow».
+    if _P_DAY_AFTER.search(working):
+        result.date = (today + timedelta(days=2)).isoformat()
+        return _P_DAY_AFTER.sub("", working, count=1)
+    m = _P_DAY_AFTER_EN.search(working)
+    if m:
+        result.date = (today + timedelta(days=2)).isoformat()
+        return _cut(working, m)
+
+    if _P_TODAY.search(working):
+        result.date = today.isoformat()
+        return _P_TODAY.sub("", working, count=1)
+    if _P_TODAY_EN.search(working):
+        result.date = today.isoformat()
+        return _P_TODAY_EN.sub("", working, count=1)
+    if _P_TOMORROW.search(working):
+        result.date = (today + timedelta(days=1)).isoformat()
+        return _P_TOMORROW.sub("", working, count=1)
+    if _P_TOMORROW_EN.search(working):
+        result.date = (today + timedelta(days=1)).isoformat()
+        return _P_TOMORROW_EN.sub("", working, count=1)
+
+    m = _P_IN_N_DAYS.search(working)
+    if m:
+        iso = _add_days_safe(today, int(m.group(1)))
+        if iso:
+            result.date = iso
+            return _cut(working, m)
+
+    m = _P_IN_N_WEEKS.search(working)
+    if m:
+        iso = _add_weeks_safe(today, int(m.group(1)))
+        if iso:
+            result.date = iso
+            return _cut(working, m)
+
+    m = _P_IN_N_MONTHS.search(working)
+    if m:
+        iso = _add_months_safe(today, int(m.group(1)))
+        if iso:
+            result.date = iso
+            return _cut(working, m)
+
+    if _P_IN_WEEK.search(working):
+        result.date = (today + timedelta(weeks=1)).isoformat()
+        return _P_IN_WEEK.sub("", working, count=1)
+    if _P_IN_MONTH.search(working):
+        iso = _add_months_safe(today, 1)
+        if iso:
+            result.date = iso
+            return _P_IN_MONTH.sub("", working, count=1)
+
+    m = _P_IN_N_DAYS_EN.search(working)
+    if m:
+        iso = _add_days_safe(today, int(m.group(1)))
+        if iso:
+            result.date = iso
+            return _cut(working, m)
+
+    m = _P_IN_N_WEEKS_EN.search(working)
+    if m:
+        iso = _add_weeks_safe(today, int(m.group(1)))
+        if iso:
+            result.date = iso
+            return _cut(working, m)
+
+    m = _P_IN_N_MONTHS_EN.search(working)
+    if m:
+        iso = _add_months_safe(today, int(m.group(1)))
+        if iso:
+            result.date = iso
+            return _cut(working, m)
+
+    if _P_IN_WEEK_EN.search(working):
+        result.date = (today + timedelta(weeks=1)).isoformat()
+        return _P_IN_WEEK_EN.sub("", working, count=1)
+    if _P_IN_MONTH_EN.search(working):
+        iso = _add_months_safe(today, 1)
+        if iso:
+            result.date = iso
+            return _P_IN_MONTH_EN.sub("", working, count=1)
+
+    return working
 
 
 def _duration_minutes(value: str, unit: str) -> Optional[int]:
@@ -437,8 +659,12 @@ def parse_input(text: str) -> ParseResult:
                 working = working[:m.start()] + working[m.end():]
 
     # ── Время ────────────────────────────────────────────────────────────────
+    # Полные и относительные даты — раньше времени, иначе «к 15 января»
+    # съедается как 15:00, а «tomorrow morning» теряет дату.
+    working = _extract_dates_early(working, today, result)
+
     # English am/pm and "at HH:MM" forms first.
-    m = _P_TIME_HM_AMPM_EN.search(working)
+    m = _P_TIME_HM_AMPM_EN.search(working) if not result.time else None
     if m:
         normalized = _normalize_time(int(m.group(1)), int(m.group(2)), m.group(3))
         if normalized:
@@ -452,7 +678,8 @@ def parse_input(text: str) -> ParseResult:
         m = None
     if m:
         hour, minute = int(m.group(1)), int(m.group(2))
-        normalized = _normalize_time(hour, minute)
+        part = m.group(3) if m.lastindex and m.lastindex >= 3 else None
+        normalized = _normalize_time(hour, minute, part)
         if normalized:
             result.time = normalized
             working = working[:m.start()] + working[m.end():]
@@ -485,6 +712,13 @@ def parse_input(text: str) -> ParseResult:
 
     if not result.time:
         m = _P_DAY_PART_EN.search(working)
+        if m:
+            part = (m.group(1) or "night").lower()
+            result.time = _DAY_PART_TIME_EN.get(part)
+            working = working[:m.start()] + working[m.end():]
+
+    if not result.time:
+        m = _P_DAY_PART_EN_BARE.search(working)
         if m:
             part = (m.group(1) or "night").lower()
             result.time = _DAY_PART_TIME_EN.get(part)
@@ -645,6 +879,16 @@ def parse_input(text: str) -> ParseResult:
             working = _P_YEARLY.sub("", working)
 
     if result.recurrence is None:
+        m = _P_EVERY_N_DAYS_RU.search(working)
+        if m:
+            result.recurrence = f"every_days:{max(1, int(m.group(1)))}"
+            working = working[:m.start()] + working[m.end():]
+    if result.recurrence is None:
+        m = _P_EVERY_N_HOURS_RU.search(working)
+        if m:
+            result.recurrence = f"every_hours:{max(1, int(m.group(1)))}"
+            working = working[:m.start()] + working[m.end():]
+    if result.recurrence is None:
         m = _P_EVERY_N_DAYS_EN.search(working)
         if m:
             result.recurrence = f"every_days:{max(1, int(m.group(1)))}"
@@ -724,14 +968,18 @@ def parse_input(text: str) -> ParseResult:
     if not result.date and not relative_clock_done:
         m = _P_IN_N_DAYS.search(working)
         if m:
-            result.date = (today + timedelta(days=int(m.group(1)))).isoformat()
-            working = working[:m.start()] + working[m.end():]
+            iso = _add_days_safe(today, int(m.group(1)))
+            if iso:
+                result.date = iso
+                working = working[:m.start()] + working[m.end():]
 
     if not result.date and not relative_clock_done:
         m = _P_IN_N_WEEKS.search(working)
         if m:
-            result.date = (today + timedelta(weeks=int(m.group(1)))).isoformat()
-            working = working[:m.start()] + working[m.end():]
+            iso = _add_weeks_safe(today, int(m.group(1)))
+            if iso:
+                result.date = iso
+                working = working[:m.start()] + working[m.end():]
 
     if not result.date and not relative_clock_done and _P_IN_WEEK.search(working):
         result.date = (today + timedelta(weeks=1)).isoformat()
@@ -740,63 +988,57 @@ def parse_input(text: str) -> ParseResult:
     if not result.date and not relative_clock_done:
         m = _P_IN_N_MONTHS.search(working)
         if m:
-            months = int(m.group(1))
-            month = today.month + months
-            year = today.year + (month - 1) // 12
-            month = (month - 1) % 12 + 1
-            day = min(today.day, _calendar.monthrange(year, month)[1])
-            result.date = date(year, month, day).isoformat()
-            working = working[:m.start()] + working[m.end():]
+            iso = _add_months_safe(today, int(m.group(1)))
+            if iso:
+                result.date = iso
+                working = working[:m.start()] + working[m.end():]
 
     if not result.date and not relative_clock_done and _P_IN_MONTH.search(working):
-        month = today.month + 1
-        year = today.year + (month - 1) // 12
-        month = (month - 1) % 12 + 1
-        day = min(today.day, _calendar.monthrange(year, month)[1])
-        result.date = date(year, month, day).isoformat()
-        working = _P_IN_MONTH.sub("", working)
+        iso = _add_months_safe(today, 1)
+        if iso:
+            result.date = iso
+            working = _P_IN_MONTH.sub("", working)
 
     if not result.date and not relative_clock_done:
         if _P_TODAY_EN.search(working):
             result.date = today.isoformat()
             working = _P_TODAY_EN.sub("", working)
-        elif _P_TOMORROW_EN.search(working):
-            result.date = (today + timedelta(days=1)).isoformat()
-            working = _P_TOMORROW_EN.sub("", working)
         elif _P_DAY_AFTER_EN.search(working):
             result.date = (today + timedelta(days=2)).isoformat()
             working = _P_DAY_AFTER_EN.sub("", working)
+        elif _P_TOMORROW_EN.search(working):
+            result.date = (today + timedelta(days=1)).isoformat()
+            working = _P_TOMORROW_EN.sub("", working)
 
     if not result.date and not relative_clock_done:
         m = _P_IN_N_DAYS_EN.search(working)
         if m:
-            result.date = (today + timedelta(days=int(m.group(1)))).isoformat()
-            working = working[:m.start()] + working[m.end():]
+            iso = _add_days_safe(today, int(m.group(1)))
+            if iso:
+                result.date = iso
+                working = working[:m.start()] + working[m.end():]
     if not result.date and not relative_clock_done:
         m = _P_IN_N_WEEKS_EN.search(working)
         if m:
-            result.date = (today + timedelta(weeks=int(m.group(1)))).isoformat()
-            working = working[:m.start()] + working[m.end():]
+            iso = _add_weeks_safe(today, int(m.group(1)))
+            if iso:
+                result.date = iso
+                working = working[:m.start()] + working[m.end():]
     if not result.date and not relative_clock_done and _P_IN_WEEK_EN.search(working):
         result.date = (today + timedelta(weeks=1)).isoformat()
         working = _P_IN_WEEK_EN.sub("", working)
     if not result.date and not relative_clock_done:
         m = _P_IN_N_MONTHS_EN.search(working)
         if m:
-            months = int(m.group(1))
-            month = today.month + months
-            year = today.year + (month - 1) // 12
-            month = (month - 1) % 12 + 1
-            day = min(today.day, _calendar.monthrange(year, month)[1])
-            result.date = date(year, month, day).isoformat()
-            working = working[:m.start()] + working[m.end():]
+            iso = _add_months_safe(today, int(m.group(1)))
+            if iso:
+                result.date = iso
+                working = working[:m.start()] + working[m.end():]
     if not result.date and not relative_clock_done and _P_IN_MONTH_EN.search(working):
-        month = today.month + 1
-        year = today.year + (month - 1) // 12
-        month = (month - 1) % 12 + 1
-        day = min(today.day, _calendar.monthrange(year, month)[1])
-        result.date = date(year, month, day).isoformat()
-        working = _P_IN_MONTH_EN.sub("", working)
+        iso = _add_months_safe(today, 1)
+        if iso:
+            result.date = iso
+            working = _P_IN_MONTH_EN.sub("", working)
 
     # ── Явная дата: «15 января» / "15 January" ──────────────────────────────
     if not result.date:
@@ -847,20 +1089,35 @@ def parse_input(text: str) -> ParseResult:
     if not result.date:
         m = _P_DATE_ISO.search(working)
         if m:
-            result.date = m.group(1)
-            working = working[:m.start()] + working[m.end():]
+            try:
+                result.date = date.fromisoformat(m.group(1)).isoformat()
+                working = working[:m.start()] + working[m.end():]
+            except ValueError:
+                pass
 
     if not result.date:
         m = _P_DATE_SHORT.search(working)
         if m:
             d_n = int(m.group(1))
             mo_n = int(m.group(2))
-            yr_n = int(m.group(3)) if m.group(3) else today.year
-            try:
-                result.date = date(yr_n, mo_n, d_n).isoformat()
-                working = working[:m.start()] + working[m.end():]
-            except ValueError:
-                pass
+            if m.group(3):
+                try:
+                    result.date = date(
+                        int(m.group(3)), mo_n, d_n
+                    ).isoformat()
+                    working = working[:m.start()] + working[m.end():]
+                except ValueError:
+                    pass
+            else:
+                d = _future_date(d_n, mo_n, None, today)
+                if d is not None:
+                    result.date = d.isoformat()
+                    working = working[:m.start()] + working[m.end():]
+
+    # Повторение без даты («пить таблетки каждый день в 9») получает
+    # ближайшее вхождение — сегодня, чтобы не стать планом без даты.
+    if result.recurrence and not result.date:
+        result.date = today.isoformat()
 
     # ── Название = оставшийся текст ──────────────────────────────────────────
     result.title = _clean_title(working, text)

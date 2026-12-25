@@ -5,6 +5,7 @@ by z.h.0.r.a
 
 from __future__ import annotations
 
+import math
 import re
 import uuid
 from dataclasses import dataclass, field
@@ -30,9 +31,43 @@ def normalize_cost(value: str) -> str:
 
 def _safe_int(value, default: int = 0) -> int:
     try:
-        return max(0, int(value))
-    except (TypeError, ValueError):
+        if isinstance(value, bool):
+            return int(value)
+        number = float(value) if isinstance(value, str) else value
+        if isinstance(number, float) and not math.isfinite(number):
+            return default
+        return max(0, int(number))
+    except (TypeError, ValueError, OverflowError):
         return default
+
+
+def _safe_text(value, default: str = "") -> str:
+    """Строка из произвольного JSON-значения без падения на типах."""
+    if isinstance(value, str):
+        return value
+    if value is None:
+        return default
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return str(value)
+    return default
+
+
+def _safe_optional_text(value) -> Optional[str]:
+    return value if isinstance(value, str) else None
+
+
+def _safe_string_list(value) -> list[str]:
+    if not isinstance(value, (list, tuple)):
+        return []
+    return [str(item) for item in value if item is not None and str(item).strip()]
+
+
+def _safe_bool(value, default: bool = False) -> bool:
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return default
+    return bool(value)
 
 
 @dataclass
@@ -117,34 +152,49 @@ class Event:
 
     @classmethod
     def from_dict(cls, data: dict) -> "Event":
+        if not isinstance(data, dict):
+            raise ValueError("Event.from_dict: ожидался объект")
+        raw_id = data.get("id")
+        if isinstance(raw_id, str) and raw_id.strip():
+            event_id = raw_id
+        else:
+            event_id = str(uuid.uuid4())
+        recurrence = data.get("recurrence")
+        if not isinstance(recurrence, str) or not recurrence.strip():
+            recurrence = None
+        raw_status = data.get("status")
+        status = raw_status if isinstance(raw_status, str) and raw_status else STATUS_TODO
+        now = datetime.now().isoformat()
+        created = _safe_optional_text(data.get("created_at")) or now
+        updated = _safe_optional_text(data.get("updated_at")) or created
         return cls(
-            id=data.get("id", str(uuid.uuid4())),
-            title=data.get("title", ""),
-            status=data.get("status", STATUS_TODO),
-            date=data.get("date"),
-            time=data.get("time"),
-            description=data.get("description", ""),
-            color=data.get("color"),
+            id=event_id,
+            title=_safe_text(data.get("title")),
+            status=status,
+            date=_safe_optional_text(data.get("date")),
+            time=_safe_optional_text(data.get("time")),
+            description=_safe_text(data.get("description")),
+            color=_safe_optional_text(data.get("color")),
             duration_minutes=_safe_int(data.get("duration_minutes")),
-            location=str(data.get("location") or ""),
-            tags=[str(tag) for tag in (data.get("tags") or []) if str(tag).strip()],
-            recurrence=data.get("recurrence"),
-            habit=bool(data.get("habit", False)),
-            habit_log=[str(day) for day in (data.get("habit_log") or []) if day],
-            payment=bool(data.get("payment", False)),
-            cost=str(data.get("cost") or ""),
-            currency=str(data.get("currency") or "BYN"),
-            payment_history=bool(data.get("payment_history", False)),
-            important=bool(data.get("important", False)),
-            delivery_plan_id=str(data.get("delivery_plan_id") or ""),
-            delivery_kind=str(data.get("delivery_kind") or ""),
-            notify=bool(data.get("notify", True)),
+            location=_safe_text(data.get("location")),
+            tags=_safe_string_list(data.get("tags")),
+            recurrence=recurrence,
+            habit=_safe_bool(data.get("habit", False)),
+            habit_log=_safe_string_list(data.get("habit_log")),
+            payment=_safe_bool(data.get("payment", False)),
+            cost=_safe_text(data.get("cost")),
+            currency=_safe_text(data.get("currency"), "BYN") or "BYN",
+            payment_history=_safe_bool(data.get("payment_history", False)),
+            important=_safe_bool(data.get("important", False)),
+            delivery_plan_id=_safe_text(data.get("delivery_plan_id")),
+            delivery_kind=_safe_text(data.get("delivery_kind")),
+            notify=_safe_bool(data.get("notify", True), True),
             notify_before_minutes=_safe_int(
                 data.get("notify_before_minutes", 10), 10
             ),
-            snoozed_until=data.get("snoozed_until"),
-            created_at=data.get("created_at", datetime.now().isoformat()),
-            updated_at=data.get("updated_at", datetime.now().isoformat()),
+            snoozed_until=_safe_optional_text(data.get("snoozed_until")),
+            created_at=created,
+            updated_at=updated,
         )
 
     # ─── Вспомогательные свойства ────────────────────────────────────────────
@@ -245,8 +295,9 @@ class Event:
 
     def snooze(self, minutes: int) -> None:
         from datetime import timedelta
-        base = self.snoozed_until_dt or datetime.now()
-        self.snoozed_until = (base + timedelta(minutes=minutes)).isoformat()
+        # Повторное «Отложить» отсчитывается от текущего момента, а не
+        # прибавляется к уже истёкшей/будущей паузе.
+        self.snoozed_until = (datetime.now() + timedelta(minutes=minutes)).isoformat()
         self.updated_at = datetime.now().isoformat()
 
     def shift(self, minutes: int) -> bool:

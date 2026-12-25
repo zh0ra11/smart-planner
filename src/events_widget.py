@@ -33,6 +33,7 @@ from .widgets import (
     ElidedLabel,
     EmptyState,
     IconButton,
+    ScrollPreserver,
     StatusButton,
     hline,
 )
@@ -106,6 +107,7 @@ class EventCard(QFrame):
         theme: str = "dark",
         show_date: bool = False,
         display_date: Optional[str] = None,
+        done_date: Optional[str] = None,
         parent: Optional[QWidget] = None,
     ):
         super().__init__(parent)
@@ -113,11 +115,15 @@ class EventCard(QFrame):
         self.event_data = event
         self.theme = theme
         self._display_date = display_date
+        # Дата отметки может отличаться от отображаемой: в «Важном» год
+        # рождения остаётся в подписи, а отметка ставится на текущий год.
+        done_day = done_date if done_date is not None else display_date
         done = (
-            event.done_on(display_date)
-            if display_date else event.is_done
+            event.done_on(done_day)
+            if done_day else event.is_done
         )
         self._done = done
+        self._done_date = done_date
         t = get_palette(theme)
 
         self.setObjectName("EventCardDone" if done else "EventCard")
@@ -422,6 +428,7 @@ class DayEventsWidget(QWidget):
 
         scroll.setWidget(self._container)
         layout.addWidget(scroll, 1)
+        self._scroll_preserver = ScrollPreserver(scroll)
 
         # Быстрое добавление
         quick = QFrame()
@@ -476,8 +483,9 @@ class DayEventsWidget(QWidget):
     # ─── Публичные методы ───────────────────────────────────────────────────
 
     def load_date(self, date_str: Optional[str]) -> None:
+        changed = date_str != getattr(self, "_current_date", None)
         self._current_date = date_str
-        self._refresh()
+        self._refresh(reset_scroll=changed)
 
     def refresh(self) -> None:
         self._refresh()
@@ -497,7 +505,14 @@ class DayEventsWidget(QWidget):
                 widget.setParent(None)
                 widget.deleteLater()
 
-    def _refresh(self) -> None:
+    def _refresh(self, reset_scroll: bool = False) -> None:
+        self._scroll_preserver.capture()
+        try:
+            self._render_day()
+        finally:
+            self._scroll_preserver.restore(reset=reset_scroll)
+
+    def _render_day(self) -> None:
         self._clear()
 
         if not self._current_date:
@@ -727,7 +742,10 @@ class DayEventsWidget(QWidget):
     def _on_toggle(self, event_id: str, day: Optional[str] = None) -> None:
         ev = self.storage.get(event_id)
         if ev:
-            target = day or self._current_date or date.today().isoformat()
+            if ev.payment:
+                target = date.today().isoformat()
+            else:
+                target = day or self._current_date or date.today().isoformat()
             self.storage.set_done_on(
                 ev, target, not ev.done_on(target)
             )

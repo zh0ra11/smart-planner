@@ -31,7 +31,7 @@ from .icons import make_icon
 from .models import Event
 from .parser import describe_recurrence
 from .theme import get_palette
-from .widgets import ElidedLabel, EmptyState, confirm_delete
+from .widgets import ElidedLabel, EmptyState, ScrollPreserver, confirm_delete
 from .i18n import tr
 
 
@@ -260,7 +260,14 @@ class PaymentCard(QFrame):
         bottom = QHBoxLayout()
         bottom.setSpacing(6)
         bottom.addStretch(1)
-        today_done = date.today().isoformat() in event.habit_log
+        today_iso = date.today().isoformat()
+        today_done = today_iso in event.habit_log
+        if event.recurrence:
+            current_due = storage.payment_due_date(event, date.today())
+            # Пока есть просроченный период, кнопка должна позволять
+            # оплатить его ещё раз в тот же день, а не снимать отметку.
+            if current_due and current_due <= today_iso:
+                today_done = False
         today_btn = QPushButton(
             tr("Оплачено сегодня") if today_done else tr("Отметить оплату")
         )
@@ -268,7 +275,7 @@ class PaymentCard(QFrame):
         today_btn.setFixedHeight(26)
         today_btn.setCursor(Qt.PointingHandCursor)
         today_btn.clicked.connect(
-            lambda checked=False, d=date.today().isoformat():
+            lambda checked=False, d=today_iso:
             self.toggle_requested.emit(self.event_data.id, d)
         )
         bottom.addWidget(today_btn)
@@ -388,6 +395,7 @@ class PaymentsWidget(QWidget):
         self._list_layout.setSpacing(6)
         scroll.setWidget(self._container)
         layout.addWidget(scroll, 1)
+        self._scroll_preserver = ScrollPreserver(scroll)
 
     def _clear(self) -> None:
         while self._list_layout.count():
@@ -444,7 +452,14 @@ class PaymentsWidget(QWidget):
         self._update_filter_checks()
         self._render_cards()
 
-    def _render_cards(self) -> None:
+    def _render_cards(self, reset_scroll: bool = False) -> None:
+        self._scroll_preserver.capture()
+        try:
+            self._render_cards_body()
+        finally:
+            self._scroll_preserver.restore(reset=reset_scroll)
+
+    def _render_cards_body(self) -> None:
         self._clear()
         payments = [
             payment

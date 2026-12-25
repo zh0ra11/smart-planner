@@ -28,6 +28,11 @@ dist/
 logs/
 pytest-last.log
 
+# Release signing keys (never commit)
+*.jks
+*.keystore
+keystore.properties
+
 # Local app data and backups (personal, never commit)
 data/
 *.bak-*

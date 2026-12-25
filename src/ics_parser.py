@@ -167,9 +167,15 @@ def _parse_property_line(line: str) -> Tuple[str, Dict[str, str], str]:
     Например: DTSTART;TZID=Europe/Moscow:20250415T100000
     → ("DTSTART", {"TZID": "Europe/Moscow"}, "20250415T100000")
     """
-    # Split name+params from value at first ':'
-    # But beware of ':' inside param values (e.g. TZID=America/New_York)
-    colon_idx = line.find(":")
+    # Ищем ':' вне кавычек: TZID="(UTC+03:00) Minsk" содержит двоеточие.
+    colon_idx = -1
+    quoted = False
+    for index, char in enumerate(line):
+        if char == '"':
+            quoted = not quoted
+        elif char == ":" and not quoted:
+            colon_idx = index
+            break
     if colon_idx < 0:
         return line.strip(), {}, ""
 
@@ -198,7 +204,7 @@ class ICSEvent:
 
     __slots__ = (
         "uid", "summary", "description", "location", "url",
-        "date_str", "time_str", "recurrence", "raw_uid",
+        "date_str", "time_str", "recurrence", "raw_uid", "cancelled",
     )
 
     def __init__(self):
@@ -211,6 +217,7 @@ class ICSEvent:
         self.time_str: Optional[str] = None
         self.recurrence: Optional[str] = None
         self.raw_uid: str = ""
+        self.cancelled: bool = False
 
     def dedup_key(self) -> str:
         """Ключ дедупликации: UID или title+date."""
@@ -252,9 +259,10 @@ class ICSParser:
 
         in_vevent = False
         current: Optional[ICSEvent] = None
+        nested = 0
 
-        for line in lines:
-            line = line.rstrip()
+        for raw_line in lines:
+            line = raw_line.strip()
             if not line:
                 continue
 
@@ -263,16 +271,29 @@ class ICSParser:
             if upper == "BEGIN:VEVENT":
                 in_vevent = True
                 current = ICSEvent()
+                nested = 0
                 continue
 
             if upper == "END:VEVENT":
-                in_vevent = False
-                if current and current.summary:
-                    events.append(current)
-                current = None
+                if in_vevent and current is not None and nested == 0:
+                    if current.summary and not current.cancelled:
+                        events.append(current)
+                    current = None
+                    in_vevent = False
                 continue
 
             if not in_vevent or current is None:
+                continue
+
+            if upper.startswith("BEGIN:"):
+                # VALARM, VTODO и вложенные блоки не являются свойствами VEVENT.
+                nested += 1
+                continue
+            if upper.startswith("END:"):
+                if nested > 0:
+                    nested -= 1
+                continue
+            if nested > 0:
                 continue
 
             prop_name, params, value = _parse_property_line(line)
@@ -292,6 +313,10 @@ class ICSParser:
 
             elif prop_name == "URL":
                 current.url = value
+
+            elif prop_name == "STATUS":
+                if value.strip().upper() == "CANCELLED":
+                    current.cancelled = True
 
             elif prop_name == "DTSTART":
                 d, t = _parse_dtstart(value, params)
@@ -331,7 +356,9 @@ def _ics_event_to_app_event(ics_ev) -> Event:
         time=ics_ev.time_str,
         description=description,
         recurrence=ics_ev.recurrence,
-        notify=True,
+        # События «весь день» при импорте не получают напоминание: для них
+        # нет времени, а пользователь может включить его вручную в форме.
+        notify=bool(ics_ev.time_str),
         notify_before_minutes=10,
     )
 
@@ -365,33 +392,98 @@ def _title_key(title: str) -> str:
     return " ".join((title or "").split()).casefold()
 
 
-def apply_ics_events(storage, ics_events: List[ICSEvent]) -> Tuple[int, int, int]:
-    """Импортирует .ics по уникальному названию: обновляет, а не дублирует.
+def _ics_signature(candidate) -> tuple:
+    return (
+        _title_key(candidate.title),
+        candidate.date,
+        candidate.time,
+        candidate.description,
+        candidate.recurrence,
+    )
 
-    Если событие с таким названием уже есть, его дата, время, описание и
-    повторение перезаписываются новыми значениями. Полностью совпадающие
-    события пропускаются. Остальные поля (теги, оплата, статус) сохраняются.
 
-    Returns:
-        (added, updated, skipped)
+def find_ics_collisions(storage, ics_events: List[ICSEvent]) -> List[dict]:
+    """Совпадения по названию между базой и импортируемым .ics.
+
+    Нужны для предпросмотра перед импортом: какие существующие события
+    будут обновлены и какие даты придут из файла.
     """
-    existing = {}
+    existing: dict[str, list] = {}
     for event in storage.all():
         key = _title_key(event.title)
-        if key and key not in existing:
-            existing[key] = event
+        if key:
+            existing.setdefault(key, []).append(event)
+    incoming: dict[str, list] = {}
+    for ics_ev in ics_events:
+        key = _title_key(ics_ev.summary or "")
+        if key:
+            incoming.setdefault(key, []).append(ics_ev)
+    result = []
+    for key, ics_list in incoming.items():
+        if key in existing:
+            result.append({
+                "title": ics_list[0].summary or tr("(без названия)"),
+                "existing": list(existing[key]),
+                "incoming": list(ics_list),
+            })
+    return result
+
+
+def apply_ics_events(
+    storage, ics_events: List[ICSEvent], mode: str = "update"
+) -> Tuple[int, int, int]:
+    """Импортирует .ics.
+
+    ``mode="update"`` (по умолчанию): если событие с таким названием уже
+    есть, его дата, время, описание и повторение обновляются; остальные
+    поля (теги, оплата, статус) сохраняются. События с одинаковым
+    названием, но разными датами внутри одного файла не склеиваются:
+    первое обновляет существующее (если есть), остальные добавляются как
+    новые. Полностью совпадающие события пропускаются.
+
+    ``mode="add_all"``: все события из файла добавляются как новые, ничего
+    существующего не перезаписывается (выбор пользователя «оставить все»).
+    """
+    existing: dict[str, list] = {}
+    for event in storage.all():
+        key = _title_key(event.title)
+        if key:
+            existing.setdefault(key, []).append(event)
+
+    if mode not in ("update", "add_all"):
+        raise ValueError(f"apply_ics_events: неизвестный режим {mode!r}")
 
     added = updated = skipped = 0
+    used_existing: set[str] = set()
+    seen_signatures: set[tuple] = set()
     for ics_ev in ics_events:
         candidate = _ics_event_to_app_event(ics_ev)
-        key = _title_key(candidate.title)
-        current = existing.get(key)
-        if current is None:
+        signature = _ics_signature(candidate)
+        if mode == "add_all":
             storage.add(candidate)
-            existing[key] = candidate
+            added += 1
+            continue
+        if signature in seen_signatures:
+            skipped += 1
+            continue
+
+        key = _title_key(candidate.title)
+        current = next(
+            (
+                event
+                for event in existing.get(key, [])
+                if event.id not in used_existing
+            ),
+            None,
+        )
+        if current is None:
+            seen_signatures.add(signature)
+            storage.add(candidate)
             added += 1
             continue
 
+        used_existing.add(current.id)
+        seen_signatures.add(signature)
         same = (
             current.date == candidate.date
             and current.time == candidate.time

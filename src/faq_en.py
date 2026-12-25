@@ -211,6 +211,23 @@ Author: {APP_AUTHOR}. Version: {version}.
   minimizing to tray hides detached windows and restores them with the main
   window.
 
+1.11. Sync with Android
+- The circular-arrows button in the top bar (left of “Always on top”) starts
+  the LAN sync server; a second click opens the window with the PC address and
+  a 6-digit pairing code. The code is accepted only while that window is open.
+- Window checkboxes: “Start automatically” starts the server with the app;
+  “Run in background” keeps the server running after the window is closed
+  while the app stays open (including in the tray).
+- On the phone: “Settings → Sync with PC” → “Find PC” (or enter the address)
+  → code → “Connect”. The PC and phone must be on the same Wi‑Fi network.
+  The first sync on a non-empty phone asks “Merge” or “Replace”.
+- The “Sync now” button in Planner runs a full sync. The “Auto-sync” toggle
+  on the phone syncs on app open, on local changes and via long-poll while the
+  app is open; a closed app catches up on the next open.
+- Data stays on the local network with no cloud; the PC keeps backups in
+  data/sync/backup-* before overwriting. The pairing token is stored only on
+  the phone.
+
 2. WHERE DATA LIVES
 -------------------
 The data folder next to the app executable:

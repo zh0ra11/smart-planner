@@ -12,10 +12,16 @@ import os
 import re
 import shutil
 import threading
+from collections import Counter
 from datetime import date, datetime, timedelta
 from typing import Dict, Iterator, List, Optional
 
-from .config import CONFLICT_DEFAULT_MINUTES, get_data_file, get_settings_file
+from .config import (
+    CONFLICT_DEFAULT_MINUTES,
+    get_data_file,
+    get_settings_file,
+)
+from .data_lock import DataLock, DataLockError
 from .i18n import tr
 from .json_io import backup_corrupt_file, backup_file, save_json_atomic
 from .models import Event, normalize_cost
@@ -118,8 +124,32 @@ def _event_origin_dt(event: "Event") -> Optional[datetime]:
 
 
 _SOLAR_TITLE_RE = re.compile(
-    r"^\s*(?:Sunrise|Sunset|Восход|Закат)\s*:", re.IGNORECASE
+    r"^\s*(?:Sunrise|Sunset|Восход|Закат)\s*:\s*\d{1,2}[:.]\d{2}",
+    re.IGNORECASE,
 )
+
+# Маркеры миграций, которые уже применены к новому файлу. Для нового
+# пользователя они ставятся сразу, чтобы отложенные миграции не изменили
+# его собственные события при следующем запуске.
+KNOWN_MIGRATIONS = (
+    "payments-1",
+    "recurring-done-1",
+    "holiday-descriptions-1",
+)
+
+_HOLIDAY_TITLE_RE = re.compile(
+    r"(?i)(беларус|республик[аи]\s+беларус|праздник|празднован|"
+    r"день\s+памяти|день\s+(?:святого|святителя|празднования)|"
+    r"рождеств|пасх|крещен|сочельник|благовещ|преображен|успен|"
+    r"покров|воздвижен|введен|сретени|троиц|икон[ыа]|свят(?:ой|ая|итель)|"
+    r"великомучен|мученик|собор|пост|индикт|новолетие|громниц|сороки|"
+    r"купалье|зажинки|пилиповка)"
+)
+
+
+class StorageAccessError(OSError):
+    """Файл данных нельзя прочитать или безопасно перезаписать."""
+
 
 # Пропущенное вхождение повторяющейся задачи держим в «Предстоящих», пока
 # оно не старше этого срока; более давнее пропускаем к следующему будущему.
@@ -137,7 +167,9 @@ class EventStorage:
     """
 
     def __init__(self, data_file: Optional[str] = None,
-                 archive_file: Optional[str] = None):
+                 archive_file: Optional[str] = None,
+                 lock: bool = False,
+                 lock_timeout: float = 0.0):
         self._file = data_file or get_data_file()
         archive_path = archive_file
         if archive_path is None and data_file is not None:
@@ -157,7 +189,37 @@ class EventStorage:
         self._recurring: List[Event] = []
         self._undated: List[Event] = []
         self._migrations: set[str] = set()
-        self.load()
+        self.quarantined: List[dict] = []
+        self._load_error: Optional[str] = None
+        self._save_blocked_reason: Optional[str] = None
+        self._instance_lock: Optional[DataLock] = None
+        if lock:
+            lock_file = os.path.join(
+                os.path.dirname(os.path.abspath(self._file)),
+                ".smartplanner.lock",
+            )
+            data_lock = DataLock(lock_file)
+            try:
+                data_lock.acquire(timeout=lock_timeout)
+            except DataLockError:
+                raise
+            self._instance_lock = data_lock
+        try:
+            self.load()
+        except Exception:
+            self.close()
+            raise
+
+    @property
+    def load_error(self) -> Optional[str]:
+        """Ошибка чтения/защиты файла; при ней запись в файл запрещена."""
+        return self._load_error or self._save_blocked_reason
+
+    def close(self) -> None:
+        lock = self._instance_lock
+        self._instance_lock = None
+        if lock is not None:
+            lock.release()
 
     @property
     def payment_archive(self) -> PaymentArchive:
@@ -173,39 +235,113 @@ class EventStorage:
 
     @_locked
     def load(self) -> None:
+        self._load_error = None
+        self._save_blocked_reason = None
+        self.quarantined = []
         if not os.path.exists(self._file):
             self._events = {}
+            self._migrations = set(KNOWN_MIGRATIONS)
             self._rebuild_index()
             return
+
         try:
             with open(self._file, "r", encoding="utf-8") as f:
                 raw = json.load(f)
+        except OSError as error:
+            # Файл занят/недоступен (антивирус, сетевой диск, права):
+            # это не порча JSON. Ничего не очищаем и не перезаписываем.
+            self._load_error = str(error)
+            self._events = {}
+            self._migrations = set()
+            self._rebuild_index()
+            return
+        except (ValueError, TypeError, UnicodeDecodeError) as error:
+            self._mark_corrupt(error)
+            self._rebuild_index()
+            return
+
+        try:
             if not isinstance(raw, dict):
                 raise ValueError(tr("events.json: ожидался объект"))
             items = raw.get("events", [])
             if not isinstance(items, list):
                 raise ValueError(tr("events.json: events должен быть списком"))
-            loaded = {}
-            for e in items:
-                if not isinstance(e, dict) or "id" not in e:
-                    continue
-                loaded[e["id"]] = Event.from_dict(e)
             migrations = raw.get("migrations") or []
             if not isinstance(migrations, (list, tuple, set)):
                 migrations = []
-            self._events = loaded
-            self._migrations = {str(name) for name in migrations}
-        except (
-            OSError, ValueError, TypeError, KeyError, AttributeError,
-            UnicodeDecodeError,
-        ):
-            backup_corrupt_file(self._file)
-            self._events = {}
-            self._migrations = set()
+        except (ValueError, TypeError) as error:
+            self._mark_corrupt(error)
+            self._rebuild_index()
+            return
+
+        loaded = {}
+        rejected = []
+        for item in items:
+            if not isinstance(item, dict):
+                rejected.append(item)
+                continue
+            raw_id = item.get("id")
+            raw_title = item.get("title")
+            if (
+                not isinstance(raw_id, str)
+                or not raw_id.strip()
+                or not isinstance(raw_title, str)
+            ):
+                rejected.append(item)
+                continue
+            try:
+                event = Event.from_dict(item)
+            except Exception:  # noqa: BLE001 — плохая запись не рушит файл
+                rejected.append(item)
+                continue
+            loaded[event.id] = event
+
+        self._events = loaded
+        self._migrations = {str(name) for name in migrations}
+        if rejected:
+            self._quarantine_rejected(rejected)
         self._rebuild_index()
         self._migrate_payments()
         self._migrate_recurring_done()
         self._clean_holiday_descriptions()
+
+    def _mark_corrupt(self, error) -> None:
+        backup = backup_corrupt_file(self._file)
+        if backup is None:
+            self._save_blocked_reason = tr(
+                "Файл данных повреждён, резервную копию создать не удалось: "
+                "{error}"
+            ).format(error=error)
+        self._events = {}
+        self._migrations = set()
+
+    def _quarantine_rejected(self, rejected: list) -> None:
+        """Сохраняет плохие записи отдельным файлом, не теряя хорошие."""
+        self.quarantined = list(rejected)
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+        path = f"{self._file}.rejected-{stamp}.json"
+        try:
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(
+                    {
+                        "rejected_at": datetime.now().isoformat(),
+                        "records": rejected,
+                    },
+                    handle,
+                    ensure_ascii=False,
+                    indent=2,
+                )
+        except OSError:
+            pass
+
+    @_locked
+    def _finish_migration(self, name: str) -> None:
+        self._migrations.add(name)
+        if os.path.exists(self._file):
+            try:
+                self.save()
+            except Exception:
+                pass
 
     @_locked
     def _migrate_payments(self) -> int:
@@ -235,6 +371,7 @@ class EventStorage:
                 continue
             pending.append((event, parsed[0], parsed[1]))
         if not pending:
+            self._finish_migration("payments-1")
             return 0
         if os.path.exists(self._file):
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -283,6 +420,7 @@ class EventStorage:
                     continue
                 pending.append(event)
         if not pending:
+            self._finish_migration("recurring-done-1")
             return 0
         if os.path.exists(self._file):
             if backup_file(self._file, "bak") is None:
@@ -309,7 +447,14 @@ class EventStorage:
         pending = []
         for event in self._events.values():
             description = event.description or ""
-            if event.recurrence != "yearly" or len(description) < 150:
+            if (
+                event.recurrence != "yearly"
+                or len(description) < 150
+                or event.important
+                or event.payment
+                or event.habit
+                or not _HOLIDAY_TITLE_RE.search(event.title or "")
+            ):
                 continue
             # Оставляем только первое законченное предложение, даже если
             # источник оборвался на границе предложения и успел добавить
@@ -318,6 +463,7 @@ class EventStorage:
             if cleaned != description:
                 pending.append((event, cleaned))
         if not pending:
+            self._finish_migration("holiday-descriptions-1")
             return 0
         if os.path.exists(self._file):
             if backup_file(self._file, "bak") is None:
@@ -331,6 +477,9 @@ class EventStorage:
 
     @_locked
     def save(self) -> None:
+        reason = self._load_error or self._save_blocked_reason
+        if reason:
+            raise StorageAccessError(reason)
         data = {"events": [e.to_dict() for e in self._events.values()]}
         if self._migrations:
             data["migrations"] = sorted(self._migrations)
@@ -456,7 +605,13 @@ class EventStorage:
                             (next_dt.date(), self._occurrence_copy(ev, next_dt))
                         )
                     continue
-                if ev.habit or ev.payment:
+                if ev.payment:
+                    # Повторяющаяся оплата живёт по ближайшему незакрытому
+                    # сроку (payment_due_date): закрытые ранней оплатой
+                    # вхождения не попадают в «Предстоящие» и не сдвигают
+                    # сортировку назад.
+                    next_occ = self._coerce_day(self.payment_due_date(ev, today))
+                elif ev.habit:
                     next_occ = self.next_occurrence(ev, today)
                 else:
                     next_occ = self.recurring_due_date(ev, today)
@@ -616,12 +771,34 @@ class EventStorage:
 
         return None
 
-    @staticmethod
     def notification_occurrence(
-        event: "Event", now: Optional[datetime] = None
+        self, event: "Event", now: Optional[datetime] = None
     ) -> Optional[datetime]:
-        """Вхождение для уведомления: допускаем событие, прошедшее до минуты."""
+        """Вхождение для уведомления: допускаем событие, прошедшее до минуты.
+
+        Для повторяющейся оплаты берётся самый ранний незакрытый срок
+        (``payment_due_date``): закрытые ранней оплатой вхождения не
+        напоминают, а следующее открытое вхождение не сдвигается назад.
+        """
         moment = now or datetime.now()
+        if event.payment and event.recurrence:
+            due = self.payment_due_date(event, moment.date())
+            if not due:
+                return None
+            try:
+                due_day = date.fromisoformat(due)
+            except (ValueError, TypeError):
+                return None
+            origin = _event_origin_dt(event)
+            at_time = origin.time() if origin is not None else datetime.min.time()
+            occurrence = datetime.combine(due_day, at_time)
+            if occurrence < moment - timedelta(minutes=1):
+                # Срок уже просрочен и не закрыт: сам он не напоминает,
+                # но следующие периоды напоминают по обычному расписанию.
+                return EventStorage.next_occurrence_datetime(
+                    event, moment - timedelta(minutes=1)
+                )
+            return occurrence
         return EventStorage.next_occurrence_datetime(
             event, moment - timedelta(minutes=1)
         )
@@ -786,57 +963,86 @@ class EventStorage:
     def _payment_closed_occurrences(self, event: "Event") -> set:
         """Даты сроков повторяющейся оплаты, уже закрытые отметкой/архивом.
 
-        С «Историей» закрытие живёт, пока запись есть в архиве: удалили
-        запись до даты срока — срок снова открыт. Без истории признаки —
-        отметки в ``habit_log`` (каждая отметка закрывает ближайшее
-        вхождение начиная с дня отметки).
+        Архив хранит ``due_date`` (какой срок закрыт) отдельно от
+        ``paid_on`` (когда заплатили). Отметки без архива (``История``
+        выключена или включена позже) распределяются по порядку на
+        ближайшие незакрытые вхождения, начиная с даты события.
         """
         if not event.recurrence:
             return set()
         closed: set = set()
-        if event.payment_history:
-            for record in self._archive.records():
-                if record.source_event_id != event.id:
-                    continue
-                occ = self._coerce_day(record.due_date)
-                if occ is None:
-                    paid = self._coerce_day(record.paid_on)
-                    if paid is not None:
-                        occ = self.next_occurrence(event, paid)
-                if occ is not None:
-                    closed.add(occ)
-        else:
-            for raw_day in event.habit_log:
-                mark = self._coerce_day(raw_day)
-                if mark is None:
-                    continue
-                occ = self.next_occurrence(event, mark)
-                if occ is not None:
+        archive_paid_counts: Counter = Counter()
+        for record in self._archive.records():
+            if record.source_event_id != event.id:
+                continue
+            occ = self._coerce_day(record.due_date)
+            if occ is None:
+                paid = self._coerce_day(record.paid_on)
+                if paid is not None:
+                    occ = self.next_occurrence(event, paid)
+            if occ is not None:
+                closed.add(occ)
+                paid_on = str(record.paid_on or "")
+                if paid_on:
+                    archive_paid_counts[paid_on] += 1
+
+        marks = []
+        for raw_day in event.habit_log:
+            mark = self._coerce_day(raw_day)
+            if mark is not None:
+                marks.append(mark.isoformat())
+        remaining = []
+        for mark in sorted(marks):
+            if archive_paid_counts.get(mark, 0) > 0:
+                archive_paid_counts[mark] -= 1
+                continue
+            remaining.append(mark)
+        if remaining and event.date:
+            try:
+                origin = date.fromisoformat(event.date)
+            except (ValueError, TypeError):
+                origin = None
+            if origin is not None:
+                for _mark in remaining:
+                    occ = origin
+                    guard = 0
+                    while occ in closed and guard < 10000:
+                        nxt = self.next_occurrence(
+                            event, occ + timedelta(days=1)
+                        )
+                        if nxt is None:
+                            break
+                        occ = nxt
+                        guard += 1
                     closed.add(occ)
         return closed
 
     def payment_due_date(self, event: "Event", today=None) -> "Optional[str]":
-        """Текущий срок оплаты с учётом ранних отметок.
+        """Текущий срок оплаты — самый ранний незакрытый.
 
-        Для повторяющейся оплаты берётся первое незакрытое вхождение
-        начиная с ``today``. Оплата раньше срока закрывает этот срок и
-        сдвигает дату на следующий; удаление отметки/записи архива до
-        наступления срока снова открывает его. После наступления срока
-        удаление отметки ничего не меняет — прошедшее вхождение и так не
-        показывается.
+        Просроченный срок остаётся текущим, пока его не оплатят: оплата
+        после срока закрывает именно просрочку, а не следующий период.
+        Ранняя оплата закрывает ближайший будущий срок. Удаление записи
+        архива/отметки снова открывает этот срок.
         """
         if not event or not getattr(event, "payment", False):
             return getattr(event, "date", None)
         if not event.date or not event.recurrence:
             return event.date
-        start = self._coerce_day(today) or date.today()
+        try:
+            origin = date.fromisoformat(event.date)
+        except (ValueError, TypeError):
+            return event.date
         closed = self._payment_closed_occurrences(event)
-        occurrence = self.next_occurrence(event, start)
+        occurrence = origin
         guard = 0
-        while occurrence is not None and occurrence in closed and guard < 10000:
-            occurrence = self.next_occurrence(
+        while occurrence in closed and guard < 10000:
+            next_occ = self.next_occurrence(
                 event, occurrence + timedelta(days=1)
             )
+            if next_occ is None or next_occ <= occurrence:
+                break
+            occurrence = next_occ
             guard += 1
         return occurrence.isoformat() if occurrence else event.date
 
@@ -989,21 +1195,34 @@ class EventStorage:
 
     @_locked
     def due_for_notification(self) -> List[Event]:
-        """События, которым нужно показать уведомление прямо сейчас."""
+        """События, которым нужно показать уведомление прямо сейчас.
+
+        События «весь день» считаются от 00:00 (их вхождение —
+        полночь). После «Отложить» повторный показ наступает по
+        ``snoozed_until`` независимо от того, прошло ли время события.
+        """
         from .config import NOTIFICATION_LEAD_MINUTES
 
         now = datetime.now()
         result = []
         for ev in self._events.values():
-            if not ev.notify or not ev.time:
+            if not ev.notify or not ev.date:
                 continue
+            snooze_dt = ev.snoozed_until_dt
             dt = self.notification_occurrence(ev, now)
+            if snooze_dt is not None:
+                if now < snooze_dt:
+                    continue
+                occurrence_date = (
+                    dt.date().isoformat() if dt is not None else ev.date
+                )
+                if ev.date and ev.done_on(occurrence_date):
+                    continue
+                result.append(ev)
+                continue
             if dt is None:
                 continue
             if ev.done_on(dt.date()):
-                continue
-            # Уже отложено?
-            if ev.snoozed_until_dt and now < ev.snoozed_until_dt:
                 continue
             # Используем lead-time из настройки события
             lead = getattr(ev, "notify_before_minutes", NOTIFICATION_LEAD_MINUTES)
@@ -1023,8 +1242,13 @@ class EventStorage:
             "exported_at": datetime.now().isoformat(),
             "events": [e.to_dict() for e in self._events.values()],
         }
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+        save_json_atomic(path, data)
+
+    def backup(self, tag: str = "bak") -> Optional[str]:
+        """Резервная копия events.json рядом с файлом (None — не удалось)."""
+        if not os.path.exists(self._file):
+            return None
+        return backup_file(self._file, tag)
 
     @_locked
     def import_json(self, path: str, merge: bool = True) -> int:
@@ -1034,29 +1258,35 @@ class EventStorage:
         events_raw = data.get("events", data) if isinstance(data, dict) else data
         if not isinstance(events_raw, list):
             raise ValueError(tr("Неверный формат файла импорта"))
-        if not merge:
-            # «Заменить» очищает текущий список: сохраняем копию файла.
-            if self._events:
-                backup_file(self._file, "bak")
-            self._events = {}
-        count = 0
+        parsed = []
         for raw in events_raw:
+            if not isinstance(raw, dict):
+                continue
             try:
                 ev = Event.from_dict(raw)
-                if (
-                    ev.delivery_plan_id
-                    and self._deliveries.get(ev.delivery_plan_id) is None
-                ):
-                    # Планы доставки не входят в экспорт событий:
-                    # не оставляем событие «запертым» без плана.
-                    ev.delivery_plan_id = ""
-                    ev.delivery_kind = ""
-                if merge and ev.id in self._events:
-                    continue
-                self._events[ev.id] = ev
-                count += 1
             except Exception:
                 continue
+            if (
+                ev.delivery_plan_id
+                and self._deliveries.get(ev.delivery_plan_id) is None
+            ):
+                # Планы доставки не входят в экспорт событий:
+                # не оставляем событие «запертым» без плана.
+                ev.delivery_plan_id = ""
+                ev.delivery_kind = ""
+            parsed.append(ev)
+        if not merge and self._events:
+            if backup_file(self._file, "bak") is None:
+                raise StorageAccessError(
+                    tr("Не удалось создать резервную копию перед заменой")
+                )
+            self._events = {}
+        count = 0
+        for ev in parsed:
+            if merge and ev.id in self._events:
+                continue
+            self._events[ev.id] = ev
+            count += 1
         self._rebuild_index()
         self.save()
         return count
@@ -1065,16 +1295,15 @@ class EventStorage:
 
     @staticmethod
     def is_solar_event(event: Event) -> bool:
-        """Служебная запись «Sunrise: …, Sunset: …» из импорта.
+        """Служебная запись «Sunrise: 6:25am, Sunset: 1:58pm» из импорта.
 
         Такие события больше не хранятся: восход и закат считаются на лету
-        для выбранного города и даты.
+        для выбранного города и даты. Признак — только точный заголовок
+        служебной записи с временем; пользовательские события с словом
+        Sunrise/Sunset в описании не трогаем.
         """
         title = (event.title or "").strip()
-        if _SOLAR_TITLE_RE.match(title):
-            return True
-        desc = event.description or ""
-        return "Sunrise" in desc and "Sunset" in desc
+        return bool(_SOLAR_TITLE_RE.match(title))
 
     @_locked
     def solar_event_count(self) -> int:
@@ -1289,8 +1518,6 @@ class EventStorage:
         except (ValueError, TypeError):
             return False
         if event.payment:
-            if done == (target in event.habit_log):
-                return bool(done)
             return self.toggle_payment(event.id, target)
         if event.habit or event.recurrence:
             if done:
@@ -1366,13 +1593,17 @@ class EventStorage:
         return self._toggle_tracked(event, day)
 
     @_locked
-    def toggle_payment(self, event_id: str, day: Optional[str] = None) -> bool:
+    def toggle_payment(
+        self, event_id: str, day: Optional[str] = None,
+        due_date: Optional[str] = None,
+    ) -> bool:
         """Ставит/снимает отметку оплаты и ведёт архив.
 
-        Разовая оплата после отметки удаляется из событий: с галочкой
-        «История» — с записью в архиве, без неё — полностью. Повторяющаяся
-        остаётся и продолжает расписание; при «Истории» в архив попадает
-        запись о сегодняшней оплате.
+        ``day`` — когда оплатили (``paid_on``), а не срок. Для
+        повторяющихся оплат срок (``due_date``) определяется как самый
+        ранний незакрытый период: просрочка закрывается оплатой после
+        срока, а не следующий период. Две оплаты в один день допустимы,
+        если остаётся ещё один просроченный/будущий период.
         """
         event = self._events.get(event_id)
         if not event or not event.payment:
@@ -1392,11 +1623,65 @@ class EventStorage:
             plan = self._deliveries.get(event.delivery_plan_id)
             if plan is None or plan.day(plan_day_date, "payment") is None:
                 return False
-        if target in event.habit_log:
-            event.habit_log.remove(target)
-            self._archive.remove_for(event.id, target)
-            if target == date.today().isoformat():
-                from .config import STATUS_TODO
+
+        from .config import STATUS_DONE, STATUS_TODO
+
+        if not event.recurrence:
+            return self._toggle_one_time_payment(
+                event, target, linked_payment, plan_day_date
+            )
+
+        closed = self._payment_closed_occurrences(event)
+        due = due_date
+        if due is None:
+            due = self.payment_due_date(event, target_date) or event.date
+        try:
+            due_obj = date.fromisoformat(str(due))
+        except (ValueError, TypeError):
+            due_obj = None
+
+        records_on_target = [
+            record
+            for record in self._archive.records()
+            if record.source_event_id == event.id
+            and record.paid_on == target
+        ]
+        marks_on_target = [d for d in event.habit_log if d == target]
+
+        unmark = False
+        if due_date is not None:
+            if due_obj is not None and due_obj in closed:
+                unmark = True
+        elif marks_on_target or records_on_target:
+            # Если после сегодняшней оплаты остаётся ещё один срок не позже
+            # сегодняшнего дня (просрочка), следующий клик оплачивает его.
+            # Иначе поведение прежнее — клик снимает сегодняшнюю отметку.
+            if due_obj is None or due_obj > target_date:
+                unmark = True
+
+        if unmark:
+            record_to_remove = None
+            if due_date is not None and due_obj is not None:
+                candidates = [
+                    record
+                    for record in self._archive.records()
+                    if record.source_event_id == event.id
+                    and self._coerce_day(record.due_date) == due_obj
+                ]
+            else:
+                candidates = records_on_target
+            if candidates:
+                record_to_remove = max(
+                    candidates,
+                    key=lambda record: (
+                        str(record.due_date or ""),
+                        str(record.archived_at or ""),
+                    ),
+                )
+                self._archive.remove(record_to_remove.id)
+            if target in event.habit_log:
+                event.habit_log.remove(target)
+            if target == date.today().isoformat() and target not in event.habit_log:
                 event.status = STATUS_TODO
             event.touch()
             self.save()
@@ -1406,14 +1691,6 @@ class EventStorage:
                 )
             return False
 
-        from .config import STATUS_DONE
-
-        # Срок определяем до добавления отметки: иначе при выключенной
-        # «Истории» новая отметка уже считалась бы закрытием этого срока.
-        if event.recurrence:
-            due = self.payment_due_date(event, target_date) or event.date
-        else:
-            due = event.date
         event.habit_log.append(target)
         event.habit_log.sort()
         if target == date.today().isoformat():
@@ -1426,10 +1703,41 @@ class EventStorage:
             self._deliveries.complete_payment(
                 self, event, plan_day_date, True
             )
-        if not event.recurrence:
-            self._remove_event(event.id)
-        else:
+        event.touch()
+        self.save()
+        return True
+
+    def _toggle_one_time_payment(
+        self, event: Event, target: str, linked_payment: bool,
+        plan_day_date: str,
+    ) -> bool:
+        from .config import STATUS_DONE, STATUS_TODO
+
+        if target in event.habit_log:
+            event.habit_log.remove(target)
+            self._archive.remove_for(event.id, target)
+            if target == date.today().isoformat():
+                event.status = STATUS_TODO
             event.touch()
+            self.save()
+            if linked_payment:
+                self._deliveries.complete_payment(
+                    self, event, plan_day_date, False
+                )
+            return False
+
+        due = event.date
+        event.habit_log.append(target)
+        event.habit_log.sort()
+        if target == date.today().isoformat():
+            event.status = STATUS_DONE
+        if event.payment_history:
+            self._archive.add(PaymentRecord.from_event(event, target, due))
+        if linked_payment:
+            self._deliveries.complete_payment(
+                self, event, plan_day_date, True
+            )
+        self._remove_event(event.id)
         self.save()
         return True
 
@@ -1659,26 +1967,54 @@ class Settings:
         "api_enabled": False,
         "api_port": 8765,
         "api_token": "",
+        # Синхронизация с Android (окно «Синхронизация с Android»)
+        "sync_auto_start": False,
+        "sync_background": False,
         "plugins_enabled": False,
     }
 
     def __init__(self):
         self._file = get_settings_file()
         self._data = dict(self.DEFAULTS)
+        self._load_error: Optional[str] = None
+        self._save_blocked_reason: Optional[str] = None
         self.load()
 
+    @property
+    def load_error(self) -> Optional[str]:
+        return self._load_error or self._save_blocked_reason
+
     def load(self) -> None:
+        self._load_error = None
+        self._save_blocked_reason = None
         if os.path.exists(self._file):
             try:
                 with open(self._file, "r", encoding="utf-8") as f:
                     loaded = json.load(f)
-                if not isinstance(loaded, dict):
-                    raise ValueError(tr("settings.json: ожидался объект"))
-                self._data.update(loaded)
-            except (OSError, ValueError, TypeError, UnicodeDecodeError):
-                backup_corrupt_file(self._file)
+            except OSError as error:
+                self._load_error = str(error)
+                return
+            except (ValueError, TypeError, UnicodeDecodeError) as error:
+                backup = backup_corrupt_file(self._file)
+                if backup is None:
+                    self._save_blocked_reason = tr(
+                        "settings.json повреждён, резервную копию создать "
+                        "не удалось: {error}"
+                    ).format(error=error)
+                return
+            if not isinstance(loaded, dict):
+                backup = backup_corrupt_file(self._file)
+                if backup is None:
+                    self._save_blocked_reason = tr(
+                        "settings.json: ожидался объект"
+                    )
+                return
+            self._data.update(loaded)
 
     def save(self) -> None:
+        reason = self._load_error or self._save_blocked_reason
+        if reason:
+            raise StorageAccessError(reason)
         save_json_atomic(self._file, self._data)
 
     def get(self, key: str, default=None):

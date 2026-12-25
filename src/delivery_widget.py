@@ -27,7 +27,7 @@ from .delivery import DeliveryPlan
 from .delivery_dialog import DeliveryPlanDialog, DeliveryViewDialog
 from .icons import make_icon
 from .theme import get_palette
-from .widgets import ElidedLabel, EmptyState
+from .widgets import ElidedLabel, EmptyState, ScrollPreserver
 from .i18n import tr
 
 
@@ -195,6 +195,7 @@ class DeliveryWidget(QWidget):
         self._list_layout.setSpacing(6)
         scroll.setWidget(self._container)
         layout.addWidget(scroll, 1)
+        self._scroll_preserver = ScrollPreserver(scroll)
 
     def _clear(self) -> None:
         while self._list_layout.count():
@@ -205,7 +206,14 @@ class DeliveryWidget(QWidget):
                 widget.setParent(None)
                 widget.deleteLater()
 
-    def refresh(self) -> None:
+    def refresh(self, reset_scroll: bool = False) -> None:
+        self._scroll_preserver.capture()
+        try:
+            self._render_list()
+        finally:
+            self._scroll_preserver.restore(reset=reset_scroll)
+
+    def _render_list(self) -> None:
         self._clear()
         plans = self.storage.deliveries.plans()
         self._summary.setText(

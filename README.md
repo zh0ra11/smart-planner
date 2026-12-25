@@ -29,7 +29,12 @@ Grab the latest release from
   `smart-planner.desktop` and `smart-planner.png`. For a menu entry, put the
   binary at `~/.local/bin/SmartPlanner`, copy `smart-planner.desktop` to
   `~/.local/share/applications/` and `smart-planner.png` to
-  `~/.local/share/icons/`.
+  `~/.local/share/icons/` (the shortcut runs `SmartPlanner` from `PATH`; if
+  `~/.local/bin` is not in the graphical session's `PATH`, put the full path
+  in `Exec=`).
+- **Android 8.0+** — `SmartPlanner-0.3.3.apk` (phones and tablets, no Google
+  services, no cloud). Install it manually allowing unknown sources; see the
+  [Android](#android) section below.
 
 Put the executable in its own folder and run it. On first launch the app
 creates a `data/` folder next to the executable; on Windows you can also move
@@ -77,6 +82,11 @@ build it yourself, or change anything you need.
   to open it in a separate non-modal window. Windows can stay free, snap to
   the main window, auto-stretch across the free screen edge, remember open
   windows across restarts and survive Windows shutdown.
+- **Android app and Wi‑Fi sync** — an Android app (calendar 1/3 months/year,
+  planner, payments, delivery, habits, important dates, notes, time,
+  reminders) and two-way LAN sync with the desktop app, including auto-sync
+  while the mobile app is open. No cloud and no Google services; the first
+  pairing uses a 6-digit code.
 - **Extras** — 11 notification sounds with repeat count, six themes, UI scale
   75–150%, tray icon, taskbar icon toggle, Windows autostart option, custom
   recurrence (`1h3d2m1y`, `2m` = two calendar months), JSON import/export,
@@ -100,6 +110,43 @@ build it yourself, or change anything you need.
 | Search | Time — Pomodoro |
 |---|---|
 | <img src="screenshots/en/search.png" width="300"> | <img src="screenshots/en/time.png" width="300"> |
+
+## Android
+
+The Android app brings the same core to a compact mobile interface:
+**Calendar** (1 month / 3 months / year; holidays come from the PC data),
+**Planner** with quick input, **Payments** and archive, **Delivery**,
+**Time** (world clocks, timer, stopwatch, Pomodoro, date calculator),
+**Habits**, **Important dates**, **Notes** and **Settings** (language, theme,
+bottom/side/right navigation, Back behaviour, default tab, `.sp` backup).
+Local reminders work offline; on Android 13+ the app asks once for the
+notification permission when you first save an event with a reminder. On
+Xiaomi, Samsung, Vivo, OPPO/realme, OnePlus and Huawei the settings include a
+“Reminder reliability” card with auto-launch and battery shortcuts.
+
+**Install:** download the APK and open it on the phone (allow installs from
+unknown sources). The APK is signed with a release key; sources live in
+[`mobile/`](mobile/README.md).
+
+**Sync with the PC (local Wi‑Fi):**
+1. On the PC click the circular-arrows button in the top bar (left of
+   “Always on top”) — the sync server starts; click again to open the window
+   with the address and a 6-digit code. The window has “Start automatically”
+   and “Run in background” checkboxes.
+2. On the phone: “Settings → Sync with PC” → “Find PC” (or enter the address)
+   → code → “Connect”. The first sync on a non-empty phone asks “Merge” or
+   “Replace”.
+3. The “Sync now” button in Planner runs a full sync. The “Auto-sync” toggle
+   in phone settings syncs on app open, on local changes and via long-poll
+   while the app is open; a closed app catches up on the next open.
+4. Keep the PC and phone on the same Wi‑Fi network; data stays on the LAN
+   and the PC keeps backups in `data/sync/backup-*` before overwriting.
+
+> **Upgrading from the 0.3.2/0.3.3 debug build:** the release APK is signed
+> with a different key and will not install over a debug build. Export `.sp`
+> (or sync with the PC), uninstall the old app, install the release APK,
+> import `.sp` and pair sync again. Normal release → release updates keep
+> data and pairing.
 
 ## Data and privacy
 
@@ -185,6 +232,7 @@ smart_planner.spec      PyInstaller spec (onefile)
 LICENSE                 MIT license
 README.md               this file
 README.ru.md            Russian README
+mobile/                 Android app sources and README (Kotlin/Compose)
 ```
 
 ## Support

@@ -20,12 +20,24 @@ def _run_cli(args) -> int:
     import json
     from datetime import date
 
+    from src.data_lock import DataLockError
     from src.i18n import tr
     from src.models import Event
     from src.parser import format_duration, parse_input
     from src.storage import EventStorage
 
-    storage = EventStorage()
+    try:
+        storage = EventStorage(lock=bool(args.add), lock_timeout=0.0)
+    except DataLockError:
+        print(tr("Smart Planner уже запущен. Закройте его и повторите."))
+        return 2
+    if storage.load_error:
+        print(
+            tr("Не удалось прочитать данные: {error}").format(
+                error=storage.load_error
+            )
+        )
+        return 1
 
     if args.add:
         text = args.add.strip()
@@ -173,12 +185,12 @@ def main():
         or settings.get("language", "en")
     )
     active_language = set_language(resolve_language(language_setting))
-    if args.language:
+    if args.language and not getattr(settings, "load_error", None):
         settings.set("language", args.language)
 
     # ── PySide6 ───────────────────────────────────────────────────────────
     from src.config import APP_NAME, APP_VERSION, get_icon_path
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QMessageBox
     from PySide6.QtCore import QLocale, Qt, QTimer
     from PySide6.QtGui import QIcon
 
@@ -220,7 +232,38 @@ def main():
         app.setWindowIcon(QIcon(_icon))
 
     # ── Загрузка данных ───────────────────────────────────────────────────
-    storage = EventStorage()
+    from src.data_lock import DataLockError
+
+    if getattr(settings, "load_error", None):
+        QMessageBox.critical(
+            None,
+            APP_NAME,
+            tr(
+                "Не удалось прочитать настройки Smart Planner:\n{error}\n\n"
+                "Файл не изменён. Проверьте доступ к папке data/ и повторите."
+            ).format(error=settings.load_error),
+        )
+        return
+    try:
+        storage = EventStorage(lock=True, lock_timeout=3.0)
+    except DataLockError:
+        QMessageBox.information(
+            None,
+            APP_NAME,
+            tr("Smart Planner уже запущен. Закройте другое окно приложения."),
+        )
+        return
+    if storage.load_error:
+        QMessageBox.critical(
+            None,
+            APP_NAME,
+            tr(
+                "Не удалось прочитать данные Smart Planner:\n{error}\n\n"
+                "Файл не изменён. Проверьте доступ к папке data/ и повторите."
+            ).format(error=storage.load_error),
+        )
+        storage.close()
+        return
 
     # Восход/закат теперь вычисляются, а не хранятся событиями. Один раз
     # убираем старые служебные записи; рядом остаётся резервная копия.

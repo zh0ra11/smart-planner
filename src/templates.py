@@ -12,7 +12,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -20,6 +19,7 @@ from typing import List, Optional
 
 from .config import get_data_dir
 from .i18n import tr
+from .json_io import backup_corrupt_file, save_json_atomic
 from .models import Event
 
 
@@ -150,16 +150,15 @@ class TemplateStore:
                     for item in items
                     if isinstance(item, dict)
                 ]
-        except (json.JSONDecodeError, OSError, ValueError):
+        except OSError:
+            self._templates = []
+        except (json.JSONDecodeError, OSError, ValueError, TypeError):
+            backup_corrupt_file(self._file)
             self._templates = []
 
     def save(self) -> None:
-        os.makedirs(os.path.dirname(self._file), exist_ok=True)
         payload = {"templates": [t.to_dict() for t in self._templates]}
-        tmp = self._file + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, ensure_ascii=False, indent=2)
-        shutil.move(tmp, self._file)
+        save_json_atomic(self._file, payload)
 
     def all(self) -> List[Template]:
         return sorted(self._templates, key=lambda t: t.name.casefold())

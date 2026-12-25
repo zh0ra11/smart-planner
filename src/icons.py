@@ -73,6 +73,19 @@ def _draw(painter: QPainter, name: str) -> None:
     elif name == "clock":
         painter.drawEllipse(QPointF(12, 12), 8.0, 8.0)
         painter.drawPath(_poly([(12.0, 7.5), (12.0, 12.0), (15.5, 14.0)]))
+    elif name == "sync":
+        # Кольцо из двух стрелок (обновление/синхронизация).
+        ring = QRectF(4.5, 4.5, 15.0, 15.0)
+        path = QPainterPath()
+        path.arcMoveTo(ring, 25.0)
+        path.arcTo(ring, 25.0, 135.0)
+        painter.drawPath(path)
+        painter.drawPath(_poly([(15.2, 3.8), (20.0, 7.4), (15.4, 10.2)]))
+        path2 = QPainterPath()
+        path2.arcMoveTo(ring, 205.0)
+        path2.arcTo(ring, 205.0, 135.0)
+        painter.drawPath(path2)
+        painter.drawPath(_poly([(8.8, 20.2), (4.0, 16.6), (8.6, 13.8)]))
     elif name == "repeat":
         painter.drawPath(_poly([(5.0, 9.5), (5.0, 8.5)]))
         path = QPainterPath()

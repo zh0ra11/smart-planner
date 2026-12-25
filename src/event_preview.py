@@ -76,6 +76,9 @@ class EventPreviewDialog(QDialog):
         title = QLabel(self.event_data.title or tr("Без названия"))
         title.setObjectName("DayTitle")
         title.setWordWrap(True)
+        # Название и описание могут прийти из чужого .ics — только текст,
+        # без HTML-разметки и загрузки внешних ресурсов.
+        title.setTextFormat(Qt.PlainText)
         title.setTextInteractionFlags(Qt.TextSelectableByMouse)
         layout.addWidget(title)
 
@@ -91,6 +94,7 @@ class EventPreviewDialog(QDialog):
             flag_row.setSpacing(5)
             for text in flags:
                 chip = QLabel(text)
+                chip.setTextFormat(Qt.PlainText)
                 chip.setObjectName("TagChip")
                 flag_row.addWidget(chip)
             flag_row.addStretch(1)
@@ -191,6 +195,7 @@ class EventPreviewDialog(QDialog):
         row.addWidget(caption)
         text = QLabel(value)
         text.setObjectName("EventMeta")
+        text.setTextFormat(Qt.PlainText)
         text.setWordWrap(True)
         text.setTextInteractionFlags(Qt.TextSelectableByMouse)
         row.addWidget(text, 1)

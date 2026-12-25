@@ -216,6 +216,9 @@ class ApiServer(QObject):
             parsed = urlparse(handler.path)
             path = parsed.path.rstrip("/") or "/"
             length = int(handler.headers.get("Content-Length") or 0)
+            if length > 1_000_000:
+                self._send_json(handler, 413, {"error": tr("Слишком большой запрос")})
+                return
             raw = handler.rfile.read(length) if length > 0 else b"{}"
             try:
                 data = json.loads(raw.decode("utf-8") or "{}")
@@ -300,15 +303,20 @@ def _event_from_payload(data: dict) -> Event:
         source.get("location") or (parsed.location if parsed else "") or ""
     )
     tags = source.get("tags") or (parsed.tags if parsed else []) or []
+    if not isinstance(tags, (list, tuple)):
+        raise ValueError(tr("Некорректные теги (нужен список)"))
     event.tags = [str(tag).lstrip("#") for tag in tags if str(tag).strip()]
     event.duration_minutes = _to_int(
         source.get("duration_minutes")
         or (parsed.duration_minutes if parsed else 0)
         or 0
     )
-    event.recurrence = source.get("recurrence") or (
+    recurrence = source.get("recurrence") or (
         parsed.recurrence if parsed else None
     )
+    if recurrence is not None and not isinstance(recurrence, str):
+        raise ValueError(tr("Некорректное повторение"))
+    event.recurrence = recurrence or None
     event.notify = bool(source.get("notify", True))
     event.habit = bool(source.get("habit", False))
     if event.habit and not event.recurrence:

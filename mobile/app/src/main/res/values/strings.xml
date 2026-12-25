@@ -1,0 +1,345 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Smart Planner</string>
+
+    <!-- Phase 0 placeholder (kept for reference screens) -->
+    <string name="placeholder_title">Smart Planner</string>
+    <string name="placeholder_subtitle">Android preview · data layer</string>
+    <string name="events_count">Events: %1$d</string>
+    <string name="notes_count">Notes: %1$d</string>
+    <string name="load_error">Load error: %1$s</string>
+
+    <!-- Tabs -->
+    <string name="tab_plans">Plans</string>
+    <string name="tab_notes">Notes</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Lists -->
+    <string name="add_event">Add event</string>
+    <string name="add_note">Add note</string>
+    <string name="empty_today">Nothing scheduled for today</string>
+    <string name="empty_plans">No events yet</string>
+    <string name="empty_notes">No notes yet</string>
+    <string name="empty_search">Nothing found</string>
+    <string name="plans_show_completed">Show completed</string>
+    <string name="plans_hide_completed">Hide completed</string>
+    <string name="plans_all_completed_hidden">All events are completed — tap “Show completed”</string>
+    <string name="search_hint">Search</string>
+    <string name="no_date">No date</string>
+    <string name="status_untitled">Untitled</string>
+
+    <!-- Editor common -->
+    <string name="editor_new_event">New event</string>
+    <string name="editor_edit_event">Event</string>
+    <string name="editor_note">Note</string>
+    <string name="btn_save">Save</string>
+    <string name="btn_delete">Delete</string>
+    <string name="btn_back">Back</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_ok">OK</string>
+    <string name="confirm_delete_title">Delete?</string>
+    <string name="confirm_delete_text">The record will be removed from the database. This cannot be undone on the phone.</string>
+
+    <!-- Event fields -->
+    <string name="f_title">Title</string>
+    <string name="f_date">Date</string>
+    <string name="f_time">Time</string>
+    <string name="f_description">Description</string>
+    <string name="f_tags">Tags</string>
+    <string name="f_tags_hint">finance, work</string>
+    <string name="f_recurrence">Repeats</string>
+    <string name="f_payment">Payment</string>
+    <string name="f_cost">Cost</string>
+    <string name="f_habit">Habit</string>
+    <string name="f_important">Important</string>
+    <string name="f_notify">Notify</string>
+    <string name="f_done_today">Done today</string>
+    <string name="f_note_body">Text</string>
+
+    <string name="err_title_empty">Enter a title</string>
+    <string name="err_date_format">Format YYYY-MM-DD, e.g. 2026-03-01</string>
+    <string name="err_time_format">Format HH:MM, e.g. 14:00</string>
+
+    <!-- Recurrence -->
+    <string name="rec_title">Repetition</string>
+    <string name="rec_none">Does not repeat</string>
+    <string name="rec_daily">Daily</string>
+    <string name="rec_weekly">Weekly</string>
+    <string name="rec_biweekly">Every other week</string>
+    <string name="rec_monthly">Monthly</string>
+    <string name="rec_yearly">Yearly</string>
+    <string name="rec_day_of_month">Day %1$s of month</string>
+    <string name="rec_custom_hint">Custom: every_days:10, every_calendar:1h3d2m1y</string>
+    <string name="badge_habit">habit</string>
+    <string name="badge_important">important</string>
+
+    <!-- Notes folders -->
+    <string name="folder_all">All</string>
+    <string name="folder_untagged">No tags</string>
+
+    <!-- Settings -->
+    <string name="settings_storage">Storage</string>
+    <string name="settings_sp_title">Sync with PC (.sp file)</string>
+    <string name="settings_sp_hint">The archive contains all data files, unknown ones included. For quick exchange without a file use “Sync with PC” over Wi-Fi below.</string>
+    <string name="settings_export">Export .sp</string>
+    <string name="settings_import">Import .sp</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_text">Local database in app storage. No account, cloud or Google services. Data exchange with the desktop app is done via an .sp file.</string>
+
+    <!-- Messages -->
+    <string name="msg_export_ok">Exported to the file</string>
+    <string name="msg_export_fail">Export failed: %1$s</string>
+    <string name="msg_import_ok">Imported: %1$s files, skipped: %2$s</string>
+    <string name="msg_import_fail">Import failed: %1$s</string>
+    <string name="msg_write_fail">Could not save: %1$s</string>
+    <string name="msg_read_fail">Could not read the file: %1$s</string>
+    <string name="msg_generic_fail">Error: %1$s</string>
+
+    <!-- Calendar tab -->
+    <string name="tab_calendar">Calendar</string>
+    <string name="calendar_month_title">%1$s %2$d</string>
+    <string name="calendar_goto_today">Today</string>
+    <string name="calendar_empty">No events on this day</string>
+
+    <!-- Local notifications (Q6b) -->
+    <string name="notif_title">Notifications</string>
+    <string name="notif_status_on">Notifications: enabled</string>
+    <string name="notif_status_off">Notifications: disabled — reminders will not appear</string>
+    <string name="notif_exact_on">Exact alarms: allowed</string>
+    <string name="notif_exact_off">Exact alarms: not allowed — reminders may be delayed</string>
+    <string name="notif_allow">Allow notifications</string>
+    <string name="notif_allow_exact">Allow exact alarms</string>
+    <string name="notif_test">Check notification</string>
+    <string name="notif_channel_name">Events</string>
+    <string name="notif_channel_desc">Reminders about events and payments</string>
+    <string name="notif_snooze">Snooze 10 min</string>
+    <string name="notif_test_title">Smart Planner</string>
+    <string name="notif_test_text">Test notification: the app can notify about events</string>
+
+    <!-- Payments tab (Q6c) -->
+    <string name="tab_payments">Payments</string>
+    <string name="payments_empty">No active payments</string>
+    <string name="payments_overdue">Overdue</string>
+    <string name="payments_history">Payment history</string>
+    <string name="payments_history_empty">History is empty — enable \"History\" in a payment to keep records</string>
+    <string name="payments_paid_on">paid %1$s</string>
+    <string name="payments_due">for %1$s</string>
+    <string name="payments_clear">Clear history</string>
+    <string name="payments_clear_title">Clear the whole history?</string>
+    <string name="payments_clear_text">Records will be deleted and the matching marks will be removed from events.</string>
+    <string name="payments_delete_title">Delete the record?</string>
+    <string name="payments_delete_text">The payment mark for \"%1$s\" will be removed, the due date opens again.</string>
+    <string name="f_payment_history">History</string>
+
+    <!-- Templates (Q6e) -->
+    <string name="templates_title">Templates</string>
+    <string name="templates_hint">Apply a saved scenario to any day. Create templates from events in the editor.</string>
+    <string name="templates_empty">No templates yet — save an event as a template in the editor</string>
+    <string name="templates_apply">Apply</string>
+    <string name="templates_as">Save as template</string>
+    <string name="templates_as_title">Template name</string>
+    <string name="templates_saved">Saved as a template</string>
+    <string name="templates_delete_title">Delete the template?</string>
+    <string name="templates_delete_text">Template \"%1$s\" will be removed. Existing events stay.</string>
+    <string name="templates_no_steps">Empty template</string>
+    <string name="templates_untitled">Untitled</string>
+    <string name="templates_duration">%1$d min</string>
+    <string name="templates_steps">steps: %1$d</string>
+    <string name="msg_templates_applied">Events created: %1$s</string>
+
+    <!-- Quick input (Q6d) -->
+    <string name="quick_input_title">Quick input</string>
+    <string name="quick_input_hint">meeting tomorrow at 14:30 #work</string>
+    <string name="quick_input_parse">Parse</string>
+    <string name="quick_input_failed">Could not parse the phrase</string>
+    <string name="quick_input_fallback">Event</string>
+
+    <!-- Wi-Fi sync with PC -->
+    <string name="sync_title">Sync with PC</string>
+    <string name="sync_hint">Turn on "Sync with Android" in the desktop app and keep the phone and PC on the same Wi-Fi network. Tap "Find PC" or enter the address (http:// is optional, port 8766 by default) and the 6-digit code.</string>
+    <string name="sync_address">PC address</string>
+    <string name="sync_address_hint" translatable="false">192.168.1.10:8766</string>
+    <string name="sync_find">Find PC</string>
+    <string name="sync_searching">Searching…</string>
+    <string name="sync_found">PC found: %1$s (%2$s)</string>
+    <string name="sync_not_found">PC not found: check that both are on the same Wi-Fi and allow Smart Planner in Windows Firewall (ports 8766/8767)</string>
+    <string name="sync_code">Pairing code</string>
+    <string name="sync_connect">Connect</string>
+    <string name="sync_connected">Connected: %1$s</string>
+    <string name="sync_now">Sync</string>
+    <string name="sync_unpair">Unpair</string>
+    <string name="sync_retry">Retry</string>
+    <string name="sync_paired">Paired with the PC</string>
+    <string name="sync_ok">Sync complete</string>
+    <string name="sync_not_paired">Connect to the PC first</string>
+    <string name="sync_err_url">Wrong address: use http://IP:port</string>
+    <string name="sync_err_code">The code is 6 digits</string>
+    <string name="sync_server_error">PC responded: %1$s</string>
+    <string name="sync_net_error">Network error: %1$s</string>
+    <string name="sync_snapshot_error">%1$s is damaged: fix or delete it, then try again</string>
+    <string name="sync_summary">Changes: %1$s</string>
+    <string name="sync_conflicts">Conflicts: %1$d (resolved by the PC)</string>
+    <string name="sync_warnings">Warnings: %1$s</string>
+    <string name="sync_mode_title">The phone already has data</string>
+    <string name="sync_mode_text">Choose what the first sync does with the phone data.</string>
+    <string name="sync_mode_merge">Merge with PC data (recommended)</string>
+    <string name="sync_mode_replace">Replace the phone with PC data</string>
+
+    <!-- Diagnostics -->
+    <string name="debug_title">Diagnostics</string>
+    <string name="debug_hint">Saves a txt report with device info and the app log to the Downloads folder. The same report is written automatically if the app crashes.</string>
+    <string name="debug_save">Save log to Downloads</string>
+    <string name="debug_saved">Saved: %1$s</string>
+    <string name="debug_save_fail">Could not save the log to Downloads</string>
+
+    <!-- Q6g: Time tab -->
+    <string name="tab_time">Time</string>
+    <string name="time_tab_clocks">Clocks</string>
+    <string name="time_tab_timer">Timer</string>
+    <string name="time_tab_stopwatch">Stopwatch</string>
+    <string name="time_tab_pomodoro">Pomodoro</string>
+    <string name="time_tab_date">Date</string>
+    <string name="time_clocks_empty">No clocks yet — add a city</string>
+    <string name="time_add_clock">Add clock</string>
+    <string name="time_add_local">My time zone</string>
+    <string name="time_minutes">Minutes</string>
+    <string name="time_seconds">Seconds</string>
+    <string name="time_hours">Hours</string>
+    <string name="time_days">Days</string>
+    <string name="time_months">Months</string>
+    <string name="time_years">Years</string>
+    <string name="time_minutes_short">%1$d min</string>
+    <string name="time_start">Start</string>
+    <string name="time_pause">Pause</string>
+    <string name="time_reset">Reset</string>
+    <string name="time_lap">Lap</string>
+    <string name="time_lap_n">Lap %1$d</string>
+    <string name="time_pomodoro_work">Work</string>
+    <string name="time_pomodoro_rest">Rest</string>
+    <string name="time_pomodoro_work_min">Work, min</string>
+    <string name="time_pomodoro_rest_min">Rest, min</string>
+    <string name="time_pomodoro_skip">Skip</string>
+    <string name="time_pomodoro_cycles">Cycles: %1$d</string>
+    <string name="time_date_hint">Shift from the current time or elapsed since a date</string>
+    <string name="time_date_past">In the past</string>
+    <string name="time_date_future">In the future</string>
+    <string name="time_date_result">Date: %1$s</string>
+    <string name="time_date_field">Date for “Elapsed”</string>
+    <string name="time_elapsed_button">Elapsed</string>
+    <string name="time_elapsed_result">Elapsed: %1$s</string>
+    <string name="time_date_future_msg">The date has not arrived yet.</string>
+    <string name="time_diff_years">%1$d y</string>
+    <string name="time_diff_months">%1$d mo</string>
+    <string name="time_diff_days">%1$d d</string>
+    <string name="time_zero_days">0 days</string>
+
+    <!-- Q6g: Delivery -->
+    <string name="tab_delivery">Delivery</string>
+    <string name="delivery_new">Create delivery plan</string>
+    <string name="delivery_edit_title">Delivery plan</string>
+    <string name="delivery_edit">Edit</string>
+    <string name="delivery_empty">No delivery plans yet. Create a plan: mark delivery, payment and usage days — events will appear in Plans and Payments.</string>
+    <string name="delivery_no_dates">No dates selected</string>
+    <string name="delivery_summary">Deliveries: %1$d · Payments: %2$d · Usage: %3$d</string>
+    <string name="delivery_counts">Usage days: %1$d · deliveries: %2$d · payments: %3$d</string>
+    <string name="delivery_currency">Payment currency</string>
+    <string name="delivery_history">History</string>
+    <string name="delivery_kind_delivery">Delivery</string>
+    <string name="delivery_kind_payment">Payment</string>
+    <string name="delivery_kind_usage">Usage</string>
+    <string name="delivery_hint">Tap to add or remove, long press to clear the day. Completed days stay until cleared.</string>
+    <string name="delivery_payment_title">Payment for delivery plan</string>
+    <string name="delivery_payment_hint">Title, date and currency come from the delivery plan.</string>
+    <string name="delivery_payment_amount">Amount, %1$s</string>
+    <string name="delivery_payment_err_amount">Amount must be a number.</string>
+    <string name="delivery_delete_title">Delete delivery plan?</string>
+    <string name="delivery_delete_text">Plan “%1$s” and its linked events will be deleted.</string>
+    <string name="delivery_err_title">Enter a plan title.</string>
+    <string name="delivery_err_days">Mark at least one delivery, payment or usage day.</string>
+
+    <!-- Q6g: interface and navigation -->
+    <string name="btn_close">Close</string>
+    <string name="tab_more">More</string>
+    <string name="settings_interface">Interface</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_lang_system">System</string>
+    <string name="settings_lang_ru">Русский</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_nav_position">Menu position</string>
+    <string name="settings_nav_bottom">Bottom</string>
+    <string name="settings_nav_side">Side</string>
+    <string name="settings_tabs">Tabs</string>
+    <string name="settings_tabs_hint">The bottom bar fits up to 4 tabs plus “More”; hidden and extra items move to “More”. The side and right rails show all checked tabs (the right rail uses icons only).</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_system">System</string>
+
+    <!-- Q6h (0.3.1): theme, right rail, payments, clocks, calendar, reminders -->
+    <string name="settings_theme_amoled">AMOLED</string>
+    <string name="settings_nav_right">Right</string>
+    <string name="payments_history_show">Show payment history</string>
+    <string name="payments_history_hide">Hide payment history</string>
+    <string name="time_sync_pc">Sync with PC</string>
+    <string name="time_sync_pc_busy">Syncing…</string>
+    <string name="time_clocks_synced">Clocks synced from PC: %1$s</string>
+    <string name="time_clocks_none_on_pc">No supported clocks found on the PC</string>
+    <string name="tab_habits">Habits</string>
+    <string name="tab_important">Important</string>
+    <string name="editor_new_habit">New habit</string>
+    <string name="important_new">New important</string>
+    <string name="habits_empty">No habits yet</string>
+    <string name="habits_empty_hint">Create a habit — exercise, reading, a walk — and mark it day by day.</string>
+    <string name="habits_summary_today">%1$d of %2$d today</string>
+    <string name="habits_today_done">Done today</string>
+    <string name="habits_mark_today">Mark today</string>
+    <string name="habits_stats">Streak: %1$d · Total marks: %2$d</string>
+    <string name="habits_total_days">Total days: %1$d</string>
+    <string name="habits_week_done">Last 7 days: %1$d/7</string>
+    <string name="important_empty">Nothing this month</string>
+    <string name="important_empty_hint">Mark “Important” on an event — a birthday, anniversary or milestone — and it will appear here.</string>
+    <string name="important_choose_month">Pick month</string>
+    <string name="calendar_mode_1m">1m</string>
+    <string name="calendar_mode_3m">3m</string>
+    <string name="calendar_mode_year">Year</string>
+    <string name="calendar_pick_title">Pick month and year</string>
+    <string name="f_notify_when">When to remind</string>
+    <string name="notify_title">Reminder</string>
+    <string name="notify_at_event">At event time</string>
+    <string name="notify_before_min">%1$d min before</string>
+    <string name="notify_before_hour">%1$d h before</string>
+    <string name="notify_before_day">%1$d d before</string>
+    <string name="notify_custom">Custom…</string>
+    <string name="notify_custom_minutes">Minutes before</string>
+    <string name="notify_custom_error">Enter whole minutes</string>
+    <!-- Q6i (0.3.2): clocks button in Plans, back behavior -->
+    <string name="plans_sync_clocks">PC clocks</string>
+    <string name="plans_sync_full">Sync now</string>
+    <string name="settings_back">Back button</string>
+    <string name="settings_back_exit">Close the app immediately</string>
+    <string name="settings_back_default_tab">First Back opens your default page, second Back closes the app</string>
+    <string name="settings_back_double">To exit, press Back twice</string>
+    <string name="settings_default_tab">Default page</string>
+    <string name="back_press_again">Press Back again to exit</string>
+    <string name="scroll_left">Scroll left</string>
+    <string name="scroll_right">Scroll right</string>
+    <string name="reliability_title">Reminder reliability</string>
+    <string name="reliability_autostart">Auto-launch</string>
+    <string name="reliability_battery">Unrestricted battery</string>
+    <string name="reliability_notif_settings">Notification settings</string>
+    <string name="reliability_hint_xiaomi">Xiaomi/Redmi/HyperOS: enable Auto-launch for Smart Planner and set battery saver to “No restrictions”, otherwise reminders will not be restored after reboot.</string>
+    <string name="reliability_hint_samsung">Samsung One UI: Settings → Battery → Background usage limits → remove Smart Planner from Sleeping apps and allow background activity.</string>
+    <string name="reliability_hint_vivo">Vivo/iQOO: allow Auto-launch and “High background power consumption” for Smart Planner, otherwise reminders may be delayed after reboot.</string>
+    <string name="reliability_hint_oppo">OPPO/Realme: allow Auto-launch and “Allow background activity” for Smart Planner in battery settings.</string>
+    <string name="reliability_hint_oneplus">OnePlus: allow Auto-launch and set battery optimization to “Don’t optimize” for Smart Planner.</string>
+    <string name="reliability_hint_huawei">Huawei/Honor EMUI: add Smart Planner to Protected apps and allow Auto-launch, otherwise reminders may be delayed.</string>
+    <string name="reliability_hint_pixel">Pixel/AOSP: exact alarms and notifications work out of the box; if reminders are delayed, allow unrestricted battery for Smart Planner.</string>
+    <string name="reliability_hint_other">If reminders are delayed or lost after reboot, allow Auto-launch and unrestrict battery for Smart Planner in system settings.</string>
+    <string name="sync_auto_title">Auto-sync</string>
+    <string name="sync_auto_hint">While the app is open: sync with the PC on open and on changes over Wi-Fi.</string>
+    <string name="sync_auto_unavailable">Auto-sync unavailable: the PC is an older version or could not be verified. Press “Sync now” manually.</string>
+    <string name="sync_auto_auth_error">Auto-sync stopped: the PC did not recognise this pairing. Connect again.</string>
+    <string name="sync_auto_offline">PC unreachable — will retry later.</string>
+    <string name="sync_waiting_choice">Waiting for choice: press “Sync now” and choose Merge or Replace.</string>
+    <string name="sync_retry_later">Data changed during sync — try again.</string>
+</resources>

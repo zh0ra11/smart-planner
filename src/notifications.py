@@ -158,13 +158,18 @@ class NotificationPopup(QWidget):
         title_col.setSpacing(1)
         title = ElidedLabel(self.event_data.title)
         title.setObjectName("NotificationTitle")
-        title.setToolTip(self.event_data.title)
+        title.setTextFormat(Qt.PlainText)
+        title.setToolTip(
+            (self.event_data.title or "").replace("&", "&amp;")
+            .replace("<", "&lt;").replace(">", "&gt;")
+        )
         title_col.addWidget(title)
 
         time_lbl = QLabel(
             self._subtitle or _relative_time(self.event_data, self._display_date)
         )
         time_lbl.setObjectName("NotificationTime")
+        time_lbl.setTextFormat(Qt.PlainText)
         title_col.addWidget(time_lbl)
 
         head.addLayout(title_col, 1)
@@ -178,6 +183,7 @@ class NotificationPopup(QWidget):
         if self.event_data.description:
             desc = QLabel(self.event_data.description)
             desc.setObjectName("NotificationBody")
+            desc.setTextFormat(Qt.PlainText)
             desc.setWordWrap(True)
             desc.setMaximumHeight(48)
             content.addWidget(desc)
@@ -345,8 +351,6 @@ class NotificationManager(QObject):
             return
         now = datetime.now()
         for ev in self.storage.due_for_notification():
-            if ev.done_on(date.today().isoformat()):
-                continue
             if ev.id in self._snoozed:
                 if now < self._snoozed[ev.id]:
                     continue
@@ -356,6 +360,11 @@ class NotificationManager(QObject):
             if self._last_shown.get(ev.id) == key:
                 continue
             self._last_shown[ev.id] = key
+            # Пауза отработана: убираем её, чтобы после перезапуска не
+            # показывать то же напоминание снова.
+            if ev.snoozed_until:
+                ev.snoozed_until = None
+                self.storage.update(ev)
             self._show(ev)
 
     def _show(self, event: Event) -> None:
@@ -381,6 +390,8 @@ class NotificationManager(QObject):
             self.storage.update(ev)
             self.changed.emit()
         self._snoozed[event_id] = datetime.now() + timedelta(minutes=minutes)
+        # Ключ показанного вхождения сбрасываем: после паузы событие
+        # должно всплыть снова, даже если время события уже прошло.
         self._last_shown.pop(event_id, None)
 
     def _on_dismiss(self, event_id: str) -> None:

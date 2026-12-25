@@ -28,7 +28,7 @@ from .icons import make_icon
 from .models import Event
 from .parser import describe_recurrence
 from .theme import get_palette
-from .widgets import ElidedLabel, EmptyState, confirm_delete
+from .widgets import ScrollPreserver, ElidedLabel, EmptyState, confirm_delete
 from .i18n import tr, weekday_short_list
 
 WEEKDAY_SHORT = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
@@ -257,6 +257,7 @@ class HabitsWidget(QWidget):
         self._list_layout.setSpacing(6)
         scroll.setWidget(self._container)
         layout.addWidget(scroll, 1)
+        self._scroll_preserver = ScrollPreserver(scroll)
 
     def _clear(self) -> None:
         while self._list_layout.count():
@@ -267,7 +268,14 @@ class HabitsWidget(QWidget):
                 widget.setParent(None)
                 widget.deleteLater()
 
-    def refresh(self) -> None:
+    def refresh(self, reset_scroll: bool = False) -> None:
+        self._scroll_preserver.capture()
+        try:
+            self._render_list()
+        finally:
+            self._scroll_preserver.restore(reset=reset_scroll)
+
+    def _render_list(self) -> None:
         self._clear()
         habits = self.storage.habits()
         today = date.today()

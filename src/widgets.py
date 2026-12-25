@@ -36,6 +36,41 @@ ACCENT = "#4FD1C5"
 SURFACE_3 = "#222833"
 
 
+class ScrollPreserver:
+    """Сохраняет вертикальную прокрутку QScrollArea при пересборке списка.
+
+    Виджеты списков («Планы», «Важное», «Оплаты», «Привычки», «Доставка»,
+    день календаря) при изменении отметки очищают контейнер и строят
+    карточки заново. Если удаляется сфокусированная карточка, Qt может
+    увести полосу прокрутки вниз; позиция восстанавливается сразу и ещё
+    раз через очередь событий — после перестройки layout.
+    """
+
+    def __init__(self, scroll_area):
+        self._scroll = scroll_area
+        self._value: Optional[int] = None
+
+    def capture(self) -> None:
+        try:
+            self._value = int(self._scroll.verticalScrollBar().value())
+        except RuntimeError:
+            self._value = None
+
+    def restore(self, reset: bool = False) -> None:
+        value = 0 if reset else self._value
+        if value is None:
+            return
+        self._apply(value)
+        QTimer.singleShot(0, lambda v=value: self._apply(v))
+
+    def _apply(self, value: int) -> None:
+        try:
+            bar = self._scroll.verticalScrollBar()
+            bar.setValue(max(bar.minimum(), min(value, bar.maximum())))
+        except RuntimeError:
+            pass
+
+
 class TooltipGate(QObject):
     """Глобальный выключатель всплывающих подсказок.
 

@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 from .events_widget import EventCard
 from .icons import make_icon
 from .theme import get_palette
-from .widgets import EmptyState, IconButton, confirm_delete, section_title
+from .widgets import EmptyState, IconButton, ScrollPreserver, confirm_delete, section_title
 from .i18n import month_name, tr
 
 
@@ -121,6 +121,7 @@ class ImportantWidget(QWidget):
         self._list_layout.setSpacing(6)
         scroll.setWidget(self._container)
         layout.addWidget(scroll, 1)
+        self._scroll_preserver = ScrollPreserver(scroll)
 
     # ─── Данные ─────────────────────────────────────────────────────────────
 
@@ -133,7 +134,14 @@ class ImportantWidget(QWidget):
                 widget.setParent(None)
                 widget.deleteLater()
 
-    def refresh(self) -> None:
+    def refresh(self, reset_scroll: bool = False) -> None:
+        self._scroll_preserver.capture()
+        try:
+            self._render_list()
+        finally:
+            self._scroll_preserver.restore(reset=reset_scroll)
+
+    def _render_list(self) -> None:
         self._clear()
         events = self.storage.important()
         dated = []
@@ -176,12 +184,39 @@ class ImportantWidget(QWidget):
                 self._add_card(event)
         self._list_layout.addStretch(1)
 
+    @staticmethod
+    def _occurrence_date(event, today: Optional[date] = None) -> Optional[date]:
+        """Дата отметки «Готово» в «Важном».
+
+        Для ежегодного события (день рождения, годовщина) это вхождение в
+        текущем году: 1998-12-24 → 2026-12-24. Год в подписи остаётся
+        исходным (``display_date=event.date``), но отметка ищется и
+        ставится на актуальную дату. 29.02 в невисокосный год не
+        существует — остаётся исходная дата. Для остальных событий —
+        дата события; без даты — None (отметка на сегодня).
+        """
+        if not event.date:
+            return None
+        try:
+            base = date.fromisoformat(event.date)
+        except (ValueError, TypeError):
+            return None
+        if event.recurrence == "yearly":
+            current = today or date.today()
+            try:
+                return date(current.year, base.month, base.day)
+            except ValueError:
+                return base
+        return base
+
     def _add_card(self, event) -> None:
+        mark = self._occurrence_date(event)
         card = EventCard(
             event,
             self.theme,
             show_date=bool(event.date),
             display_date=event.date,
+            done_date=mark.isoformat() if mark else None,
         )
         card.toggle_status.connect(self._toggle)
         card.edit_requested.connect(self._edit)
@@ -193,7 +228,7 @@ class ImportantWidget(QWidget):
 
     def _shift_month(self, delta: int) -> None:
         self._month = (self._month - 1 + int(delta)) % 12 + 1
-        self.refresh()
+        self.refresh(reset_scroll=True)
 
     def _pick_month(self) -> None:
         menu = QMenu(self)
@@ -215,7 +250,7 @@ class ImportantWidget(QWidget):
     def _set_month(self, month: int) -> None:
         if 1 <= month <= 12:
             self._month = month
-            self.refresh()
+            self.refresh(reset_scroll=True)
 
     # ─── Действия ───────────────────────────────────────────────────────────
 
@@ -223,7 +258,11 @@ class ImportantWidget(QWidget):
         event = self.storage.get(event_id)
         if not event:
             return
-        target = day or event.date or date.today().isoformat()
+        if day:
+            target = day
+        else:
+            mark = self._occurrence_date(event)
+            target = mark.isoformat() if mark else date.today().isoformat()
         self.storage.set_done_on(event, target, not event.done_on(target))
         self.refresh()
         self.event_changed.emit()

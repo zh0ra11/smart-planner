@@ -1,0 +1,60 @@
+{
+  "records": [
+    {
+      "id": "pay-1",
+      "title": "Аренда",
+      "kind": "payment",
+      "cost": "750",
+      "currency": "BYN",
+      "paid_on": "2026-12-01",
+      "due_date": "2026-12-01",
+      "recurrence": "monthly",
+      "description": "",
+      "source_event_id": "798d0263-f884-4be2-8851-4c6112b9a4ef",
+      "event_data": {
+        "id": "798d0263-f884-4be2-8851-4c6112b9a4ef",
+        "title": "Аренда",
+        "status": "Не готово",
+        "date": "2026-01-01",
+        "time": null,
+        "description": "",
+        "color": null,
+        "duration_minutes": 0,
+        "location": "",
+        "tags": [],
+        "recurrence": "monthly",
+        "habit": false,
+        "habit_log": [
+          "2026-12-01"
+        ],
+        "payment": true,
+        "cost": "750",
+        "currency": "BYN",
+        "payment_history": true,
+        "important": false,
+        "delivery_plan_id": "",
+        "delivery_kind": "",
+        "notify": true,
+        "notify_before_minutes": 1440,
+        "snoozed_until": null,
+        "created_at": "2026-12-20T10:00:00.123456",
+        "updated_at": "2026-12-20T10:00:00.123456"
+      },
+      "archived_at": "2026-12-20T10:00:00.123456"
+    },
+    {
+      "id": "pay-2",
+      "title": "Разовый платёж",
+      "kind": "payment",
+      "cost": "25.50",
+      "currency": "USD",
+      "paid_on": "2026-12-10",
+      "due_date": "2026-12-10",
+      "recurrence": null,
+      "description": "",
+      "source_event_id": "",
+      "event_data": {},
+      "archived_at": "2026-12-20T10:00:00.123456"
+    }
+  ]
+}

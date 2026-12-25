@@ -1,0 +1,32 @@
+{
+  "plans": [
+    {
+      "id": "plan-1",
+      "title": "Вода",
+      "description": "19 л",
+      "currency": "BYN",
+      "history": true,
+      "days": [
+        {
+          "date": "2026-12-01",
+          "kind": "delivery",
+          "event_id": "ev-d1",
+          "cost": "15",
+          "description": "",
+          "done": true
+        },
+        {
+          "date": "2026-12-05",
+          "kind": "usage",
+          "event_id": "",
+          "cost": "",
+          "description": "израсходовано",
+          "done": true
+        }
+      ],
+      "created_at": "2026-12-20T10:00:00.123456",
+      "updated_at": "2026-12-20T10:00:00.123456"
+    }
+  ],
+  "future_delivery_key": 42
+}
